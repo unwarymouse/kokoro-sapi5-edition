@@ -132,6 +132,7 @@ bool HostClient::spawn_host(const HostLocation& where, HANDLE* process, std::wst
     if (!where.pipe_override.empty()) cmdline += L" --pipe " + quoted(where.pipe_override);
     if (where.idle_seconds > 0) cmdline += L" --idle-seconds " + std::to_wstring(where.idle_seconds);
     if (where.threads > 0) cmdline += L" --threads " + std::to_wstring(where.threads);
+    if (!where.backend.empty()) cmdline += L" --backend " + quoted(where.backend);
     const std::wstring dir = parent_directory(exe);
     STARTUPINFOW si{};
     si.cb = sizeof si;

@@ -95,6 +95,10 @@ TEST_CASE("line breaks, ellipses, quotes and CJK terminators") {
     CHECK(pieces_of(L"Wait\u2026 what? \"Really?\" Yes.") == std::vector<std::wstring>{L"Wait\u2026", L"what?", L"\"Really?\"", L"Yes."});
     CHECK(pieces_of(L"\u3053\u3093\u306b\u3061\u306f\u3002\u5143\u6c17\uff1f \u306f\u3044\u3002").size() == 3);
     CHECK(pieces_of(L"Wow!!! Really?!").size() == 2);
+    // The Devanagari danda (and double danda) ends a Hindi sentence, when whitespace or the end follows.
+    CHECK(pieces_of(L"\u0928\u092e\u0938\u094d\u0924\u0947\u0964 \u0906\u092a \u0915\u0948\u0938\u0947 \u0939\u0948\u0902?\u0965 \u0920\u0940\u0915\u0964") ==
+          std::vector<std::wstring>{L"\u0928\u092e\u0938\u094d\u0924\u0947\u0964", L"\u0906\u092a \u0915\u0948\u0938\u0947 \u0939\u0948\u0902?\u0965", L"\u0920\u0940\u0915\u0964"});
+    CHECK(pieces_of(L"\u0915\u0964\u0916").size() == 1);   // none without the whitespace
     CHECK(pieces_of(L"one  \ntwo  ") == std::vector<std::wstring>{L"one", L"two"});    // trailing whitespace trimmed
     CHECK(pieces_of(L"one\vtwo\fthree\u2028four\u2029five\x85six").size() == 6);       // the other line breaks
     CHECK(pieces_of(L"\u5143\u6c17\uff1f\uff01\u3088\u3057\uff01\u884c\u304f\u3002") ==

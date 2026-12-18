@@ -1,6 +1,9 @@
 """Timing statistics from a Kokoro SAPI host log. Usage: python analyze_host_log.py <log> [<date prefix> ...]
 Lines: '2026-11-08 13:53:25.003 [pid:tid] req 4: 65 bytes, 1 chunks, status 0, 297 ms' (logged when the request ends;
-the duration starts when the worker takes the job, so start = end - ms). Status 0 done, 1 cancelled, 2 error."""
+the duration starts when the worker takes the job, so start = end - ms). Status 0 done, 1 cancelled, 2 error.
+The Kokoro backend adds one line per synthesis that produced phonemes ('synth af_heart: 18 chars, 17 tokens, 1 runs,
+audio 1350 ms, synth 410 ms, first audio 410 ms, rtf 0.304'), and the host one when it loaded ('backend loaded in
+1417 ms: kokoro (ONNX Runtime 1.32.0, 4 threads), from ...')."""
 import re
 import statistics
 import sys
@@ -8,7 +11,10 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 
 REQ = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) \[(\d+):(\d+)\] req (\d+): (\d+) bytes, (\d+) chunks, status (\d+), (\d+) ms")
-HOST = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) \[(\d+):(\d+)\] (host \S+ serving|voice \S+ loaded in (\d+) ms|idle exit|SHUTDOWN|host exiting)")
+HOST = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) \[(\d+):(\d+)\] (host \S+ serving|backend loaded in (\d+) ms|"
+                  r"the \S+ backend failed to load|idle exit|SHUTDOWN|host exiting)")
+SYNTH = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) \[(\d+):(\d+)\] synth (\S+): (\d+) chars, (\d+) tokens, (\d+) runs, "
+                   r"audio (\d+) ms, synth (\d+) ms, first audio (\d+) ms, rtf ([\d.]+)")
 
 
 def pct(values, p):
@@ -36,6 +42,7 @@ def main():
     days = sys.argv[2:] or None
     reqs = []
     events = []
+    synths = []
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             m = REQ.match(line)
@@ -43,6 +50,12 @@ def main():
                 end = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S.%f")
                 reqs.append({"end": end, "pid": int(m.group(2)), "id": int(m.group(4)), "bytes": int(m.group(5)),
                              "chunks": int(m.group(6)), "status": int(m.group(7)), "ms": int(m.group(8))})
+                continue
+            m = SYNTH.match(line)
+            if m:
+                synths.append({"day": m.group(1)[:10], "voice": m.group(4), "chars": int(m.group(5)), "tokens": int(m.group(6)),
+                               "runs": int(m.group(7)), "audio": int(m.group(8)), "synth": int(m.group(9)),
+                               "first": int(m.group(10)), "rtf": float(m.group(11))})
                 continue
             m = HOST.match(line)
             if m:
@@ -72,6 +85,13 @@ def main():
         print(f"  finished {len(done)}, cancelled while running {len(cancelled_running)}, cancelled before they started {len(dropped)}, errors {len(errors)}")
         describe("text size of finished requests", [r["bytes"] for r in done], "bytes")
         describe("synthesis time of finished requests", [r["ms"] for r in done])
+        ss = [x for x in synths if x["day"].startswith(day)]
+        if ss:
+            describe("Kokoro: time to first audio", [x["first"] for x in ss])
+            describe("Kokoro: real-time factor x 1000 (synthesis time / audio time)", [x["rtf"] * 1000 for x in ss], "")
+            describe("Kokoro: phoneme tokens per synthesis", [x["tokens"] for x in ss], "tokens")
+            print(f"  Kokoro: {sum(x['audio'] for x in ss) / 1000:.1f} s of audio in {sum(x['synth'] for x in ss) / 1000:.1f} s; "
+                  f"{sum(1 for x in ss if x['runs'] > 1)} syntheses split into more than one run")
         # ms against bytes: least squares
         xs = [r["bytes"] for r in done]
         ys = [r["ms"] for r in done]

@@ -39,6 +39,7 @@ const wchar_t kUsage[] =
     L"usage:\n"
     L"  KokoroSapiHost.exe --model-dir <dir> --espeak-data <dir> [--idle-seconds N] [--pipe <name>]\n"
     L"                    [--threads N]   (1..64 synthesis threads; default: the Threads setting, else automatic)\n"
+    L"                    [--backend kokoro|stub]   (stub: silence, for tests; default kokoro)\n"
     L"  KokoroSapiHost.exe --shutdown [--pipe <name>]   (default: this user's host in this session)\n"
     L"  KokoroSapiHost.exe --shutdown-all\n";
 
@@ -46,6 +47,7 @@ struct Args {
     std::wstring model_dir, espeak_data, pipe;
     int idle_seconds = 600;
     int threads = 0;   // --threads N, 1..kMaxSynthThreads; 0 = not given
+    bool stub = false; // --backend stub: phase 1's silence (synth_backend.h), for the fast deterministic tests
     bool shutdown = false, shutdown_all = false;
 };
 
@@ -59,6 +61,10 @@ bool parse_args(int argc, wchar_t** argv, Args& a) {
         if (option == L"--model-dir") a.model_dir = value;
         else if (option == L"--espeak-data") a.espeak_data = value;
         else if (option == L"--pipe") a.pipe = value;
+        else if (option == L"--backend") {
+            if (value != L"stub" && value != L"kokoro") return false;
+            a.stub = value == L"stub";
+        }
         else if (option == L"--idle-seconds") {
             wchar_t* end = nullptr;
             const long n = std::wcstol(value.c_str(), &end, 10);
@@ -232,7 +238,7 @@ int serve(const Args& a) {
         log.log("not serving: cannot determine the current user (its SID is part of the pipe name)");
         return kExitBadArguments;
     }
-    const std::unique_ptr<host::ISynthBackend> synth = host::make_stub_backend();
+    const std::unique_ptr<host::ISynthBackend> synth = a.stub ? host::make_stub_backend() : host::make_kokoro_backend();
     host::Server server(opts, *synth, log);
     std::wstring error;
     if (!server.listen(error)) {
@@ -251,7 +257,7 @@ int serve(const Args& a) {
         const ULONGLONG t0 = GetTickCount64();
         std::string load_error;
         const bool ok = synth->load(host::BackendPaths{a.model_dir, a.espeak_data}, tuning, load_error);
-        if (ok) log.log("%s backend loaded from %ls in %llu ms", synth->name(), a.model_dir.c_str(), GetTickCount64() - t0);
+        if (ok) log.log("backend loaded in %llu ms: %s, from %ls", GetTickCount64() - t0, synth->name(), a.model_dir.c_str());
         else log.log("the %s backend failed to load: %s", synth->name(), load_error.c_str());
         load_ok = ok;
         server.set_ready(ok, load_error);

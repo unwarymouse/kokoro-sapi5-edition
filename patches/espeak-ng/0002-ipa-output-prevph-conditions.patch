@@ -1,0 +1,23 @@
+Backport of eSpeak NG commit a631c22477fdcc7818eb18dc5bc79d79a5664165 (2026-07-22, upstream master) to the pinned
+commit 212928b: "dictionary: restore prevPh conditions in phoneme mnemonic output".
+
+Since 8afe77ba (#2082, between 1.52.0 and the pinned commit) WritePhMnemonic passed the phoneme itself as the start
+of the phoneme list, so every prevPh/prevPhW/prev2PhW condition of the phoneme tables was false in the text output
+(espeak_TextToPhonemes, --ipa): IPA like "dˈiʲas" (es), "bʊondʒˈɔɾno" (it), "kyʲ" (pt-br) instead of 1.52.0's
+"dˈias", "bʊondʒˈɔrno", "ky". Kokoro's reference phonemes (tests/fixtures/g2p) were made with 1.52.0. Synthesised
+audio was never affected (Generate passes the real list start); this hunk restores the same for the text output.
+Applied by `python build.py espeak` to the unpacked source (third_party/espeak-ng-src) before it is built.
+
+diff --git a/src/libespeak-ng/dictionary.c b/src/libespeak-ng/dictionary.c
+index 72db0120..0c5f7ad0 100644
+--- a/src/libespeak-ng/dictionary.c
++++ b/src/libespeak-ng/dictionary.c
+@@ -468,7 +468,7 @@ char *WritePhMnemonic(char *phon_out, PHONEME_TAB *ph, PHONEME_LIST *plist, int
+ 		if (plist == NULL)
+ 			InterpretPhoneme2(ph->code, &phdata);
+ 		else
+-			InterpretPhoneme(NULL, 0, plist, plist, &phdata, NULL);
++			InterpretPhoneme(NULL, 0, plist, phoneme_list, &phdata, NULL);
+ 
+ 		p = phdata.ipa_string;
+ 		if (*p == 0x20) {

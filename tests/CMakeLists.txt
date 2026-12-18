@@ -31,6 +31,15 @@ if(KOKORO_X64)
   target_link_libraries(unit_tests PRIVATE uxtheme dwmapi comctl32)
   add_executable(host_test host_test/host_test.cpp)
   target_link_libraries(host_test PRIVATE kokoro_common)
+  # The Kokoro backend's parts against tests/fixtures/g2p, then the backend on the real model (src/host).
+  add_executable(kokoro_test kokoro_test/kokoro_test.cpp)
+  target_link_libraries(kokoro_test PRIVATE kokoro_backend)
+  target_compile_definitions(kokoro_test PRIVATE "TEST_REPO_ROOT=L\"${KOKORO_REPO_ROOT}\"" DOCTEST_CONFIG_USE_STD_HEADERS)
+  add_custom_command(TARGET kokoro_test POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${KOKORO_ORT_DLLS} "$<TARGET_FILE_DIR:kokoro_test>")
+  # build/samples: a WAV per language through the host's pipe (python build.py samples)
+  add_executable(kokoro_samples kokoro_samples/kokoro_samples.cpp)
+  target_link_libraries(kokoro_samples PRIVATE kokoro_common)
 endif()
 # End-to-end through SAPI for both bitnesses; needs `python build.py register-dev` first, so it is not an add_test.
 add_executable(sapi_smoke sapi_smoke/sapi_smoke.cpp)

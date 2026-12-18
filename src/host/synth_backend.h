@@ -47,4 +47,13 @@ public:
 // no espeak-ng data.
 std::unique_ptr<ISynthBackend> make_stub_backend();
 
+// The real backend (kokoro_backend.cpp): text -> phonemes (eSpeak NG for the voice's language through misaki's
+// mapping; English through the lexicon G2P when it is linked, g2p.h) -> tokens -> the Kokoro model on ONNX Runtime
+// (kokoro_model.h) -> 24 kHz audio, its leading and trailing near-silence trimmed (audio_trim.h). Needs
+// <model_dir>\kokoro-v1.0.onnx, <model_dir>\voices\<id>.bin, voices.json, the espeak-ng data and onnxruntime.dll
+// beside the exe. A text of more than 510 tokens runs as several inferences, cut at punctuation or a space. Each
+// request is logged on one line (see tools/analyze_host_log.py):
+//   "synth <voice>: <n> chars, <n> tokens, <n> runs, audio <ms> ms, synth <ms> ms, first audio <ms> ms, rtf <x>"
+std::unique_ptr<ISynthBackend> make_kokoro_backend();
+
 } // namespace kokoro_sapi::host

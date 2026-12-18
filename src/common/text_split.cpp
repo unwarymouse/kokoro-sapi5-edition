@@ -25,7 +25,10 @@ namespace {
 bool is_line_break(wchar_t c) { return (c >= L'\n' && c <= L'\r') || c == 0x0085 || c == 0x2028 || c == 0x2029; }
 
 bool is_cjk_terminator(wchar_t c) { return c == 0x3002 || c == 0xFF01 || c == 0xFF1F; }
-bool is_terminator(wchar_t c) { return c == L'.' || c == L'!' || c == L'?' || c == 0x2026 || is_cjk_terminator(c); }
+// U+0964 U+0965: the Devanagari danda and double danda, Hindi's full stop (a space follows it, as after '.').
+bool is_terminator(wchar_t c) {
+    return c == L'.' || c == L'!' || c == L'?' || c == 0x2026 || c == 0x0964 || c == 0x0965 || is_cjk_terminator(c);
+}
 // Closing quotes and brackets: the European closing quotes U+201C U+2018 (German) and U+00AB U+00BB (guillemets, which
 // close either way round) and the CJK U+300D U+300F U+3011 U+3009 U+300B U+FF09 U+FF63 included.
 bool is_closer(wchar_t c) {

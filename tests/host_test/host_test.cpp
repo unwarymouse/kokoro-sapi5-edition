@@ -1,7 +1,9 @@
 // Drives a real KokoroSapiHost.exe over its pipe. Usage:
 //   host_test --host <KokoroSapiHost.exe> --model-dir <dir> --espeak-data <dir>
-// Phase 1: the host's backend is the stub (src/host/synth_backend.h): silence, 50 ms per code point at 24 kHz divided
-// by the speed, in chunks of 200 ms. The sample counts below follow from that and change with the model backend.
+// Sections 1 to 12 run on a host with --backend stub (src/host/synth_backend.h): silence, 50 ms per code point at
+// 24 kHz divided by the speed, in chunks of 200 ms, so their sample counts are exact. Sections 13 to 16 run on hosts
+// with the Kokoro backend (the default): the thread pool, the cancel of a running inference and the working set are
+// the model's. The model's own output is checked by kokoro_test.
 #include <windows.h>
 #include <aclapi.h>
 #include <psapi.h>   // GetProcessMemoryInfo: K32GetProcessMemoryInfo in kernel32 (PSAPI_VERSION 2)
@@ -60,6 +62,12 @@ static Collected collect(HostClient& c, uint32_t id, bool cancel_after_first_aud
 
 constexpr char kVoice[] = "af_heart";   // the catalogue's default voice
 
+// The working set limit of a Kokoro host at rest (section 16), in MB: measured 383 MB on 2026-12-18 (ONNX Runtime
+// 1.32.0, one thread, after the long sentence; its peak was 835 MB): the model's 310 MB of weights, the runtime and the
+// arena that shrinks after each run. ONNX Runtime 1.22.0 rested at 636 MB. The limit leaves about
+// 17 % for other machines and runs; an arena that no longer shrank would keep much of the peak and fail it.
+constexpr size_t kRestLimitMb = 450;
+
 static Collected synth_and_collect(HostClient& c, const std::string& text, bool cancel_after_first_audio = false, DWORD timeout_ms = 30000,
                                    const std::string& voice = kVoice, float speed = 1.0f) {
     SynthRequest r; r.request_id = c.next_request_id(); r.text = text; r.voice_id = voice; r.speed = speed;
@@ -79,23 +87,6 @@ static size_t stub_samples(const std::string& text, float speed = 1.0f) {
     return static_cast<size_t>(std::llround(static_cast<double>(points) * 50.0 * kOutputSampleRate / 1000.0 / clamp_kokoro_speed(speed)));
 }
 static size_t stub_chunks(const std::string& text, float speed = 1.0f) { return (stub_samples(text, speed) + 4799) / 4800; }
-
-// Reads frames until the first AUDIO of request `id` (true) or its DONE, a closed pipe or the timeout (false). The
-// request is then being synthesized; frames of other requests are dropped.
-static bool wait_first_audio(HostClient& c, uint32_t id, DWORD timeout_ms) {
-    const ULONGLONG deadline = GetTickCount64() + timeout_ms;
-    while (GetTickCount64() < deadline) {
-        Frame f;
-        const auto st = c.read(f, 100);
-        if (st == PipeStream::ReadStatus::Timeout) continue;
-        if (st != PipeStream::ReadStatus::Ok) return false;
-        AudioFrame a;
-        if (f.type == MsgType::Audio && decode_audio(f.payload, a) && a.request_id == id) return true;
-        DoneMsg d;
-        if (f.type == MsgType::Done && decode_done(f.payload, d) && d.request_id == id) return false;
-    }
-    return false;
-}
 
 static size_t total_samples(const Collected& c) { size_t n = 0; for (const auto& a : c.audio) n += a.pcm.size(); return n; }
 static int peak(const Collected& c) { int p = 0; for (const auto& a : c.audio) for (int16_t s : a.pcm) p = std::max(p, std::abs(static_cast<int>(s))); return p; }
@@ -183,6 +174,19 @@ static std::string lines_of(const std::string& text, DWORD pid) {
     return out;
 }
 
+// The threads of process `pid` right now; -1 when the snapshot fails.
+static int thread_count(DWORD pid) {
+    const HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (snap == INVALID_HANDLE_VALUE) return -1;
+    int n = 0;
+    THREADENTRY32 e{};
+    e.dwSize = sizeof e;
+    for (BOOL more = Thread32First(snap, &e); more; more = Thread32Next(snap, &e))
+        if (e.th32OwnerProcessID == pid) ++n;
+    CloseHandle(snap);
+    return n;
+}
+
 // The processes this test started whose image is `exe_name` (connect() starts the first host itself).
 static std::vector<DWORD> children_named(const wchar_t* exe_name) {
     std::vector<DWORD> out;
@@ -206,6 +210,9 @@ int wmain(int argc, wchar_t** argv) {
     // own): a run that fails before its shutdowns leaves no host holding the built exe for the default ten minutes.
     // Each host keeps a client connected from its first use to its shutdown, so no section waits that long on one.
     loc.idle_seconds = 30;
+    // The hosts of sections 13 to 16 copy `model_host`: the Kokoro backend, the host's default.
+    const HostLocation model_host = loc;
+    loc.backend = L"stub";
 
     const std::wstring log_path = host_log_path();
     const long long log_at_start = file_size(log_path);   // section 13 reads what this test's hosts logged since
@@ -223,7 +230,7 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(first_pid != 0, "the host connect started is this test's one child KokoroSapiHost.exe");
     CHECK(c.info().protocol_version == 2, "protocol 2");
     CHECK(c.info().sample_rate == 24000, "24000 Hz");
-    CHECK(c.info().backend == "stub", "the stub backend");
+    CHECK(c.info().backend == "stub", "the stub backend (--backend stub)");
 
     std::printf("2. one sentence\n");
     const std::string hello = "Hello from Kokoro.";
@@ -424,7 +431,7 @@ int wmain(int argc, wchar_t** argv) {
 
     std::printf("13. --threads, the session options and the priority\n");
     // The one-thread host also serves sections 14 to 16.
-    HostLocation single = loc; single.pipe_override = loc.pipe_override + L".t1"; single.threads = 1;
+    HostLocation single = model_host; single.pipe_override = loc.pipe_override + L".t1"; single.threads = 1;
     HANDLE single_process = nullptr;
     HostClient client;
     bool single_up = false;
@@ -442,9 +449,13 @@ int wmain(int argc, wchar_t** argv) {
       // Its pipe first, so connect() attaches to this host and not to one it would start itself (as in section 9).
       const bool listening = single_process && wait_for_pipe(HostClient::pipe_name(single), 10000);
       CHECK(listening, "its pipe is up");
-      single_up = listening && client.connect(single, 30000, [] { return false; }, e) == HostClient::ConnectResult::Ok;
+      // 60 s: the host answers once the model is loaded (about 1.5 s here, longer from a cold disk).
+      single_up = listening && client.connect(single, 60000, [] { return false; }, e) == HostClient::ConnectResult::Ok;
       CHECK(single_up, "connected to it");
       if (single_up) {
+          std::printf("  its backend: %s\n", client.info().backend.c_str());
+          CHECK(client.info().backend.starts_with("kokoro (ONNX Runtime ") && client.info().backend.ends_with(", 1 thread)"),
+                "the Kokoro backend, on ONNX Runtime with 1 thread");
           auto again1 = synth_and_collect(client, "Hello again.");
           CHECK(again1.got_done && again1.done.status == kDoneOk && !again1.audio.empty(), "it synthesizes");
           const std::string since = lines_of(appended_since(log_path, log_at_start), GetProcessId(single_process));
@@ -469,17 +480,40 @@ int wmain(int argc, wchar_t** argv) {
                         session.ends_with("; priority normal (the synthesis threads use every logical processor)"),
                     "it runs at normal priority and logs why");
           }
-          // Piper's host test compared the threads of a --threads 3 host with this one's (ONNX Runtime's intra-op
-          // pool); the stub backend has no pool, so that comes back with the model backend in phase 2.
-          std::printf("  skipped: the thread pool check (the stub backend runs no ONNX Runtime)\n");
-          ++g_skipped;
+          // The thread count reaches ONNX Runtime: a --threads 3 host in the same state (one client, one sentence
+          // done) has exactly 2 threads more, the intra-op pool beyond the calling thread.
+          HostLocation triple = model_host; triple.pipe_override = loc.pipe_override + L".t3"; triple.threads = 3;
+          HANDLE triple_process = nullptr;
+          HostClient triple_client;
+          const bool triple_up = HostClient::spawn_host(triple, &triple_process, e) && triple_process &&
+                                 wait_for_pipe(HostClient::pipe_name(triple), 10000) &&
+                                 triple_client.connect(triple, 60000, [] { return false; }, e) == HostClient::ConnectResult::Ok;
+          CHECK(triple_up, "a host with --threads 3 spawned and connected to");
+          if (triple_up) {
+              auto three = synth_and_collect(triple_client, "Hello again.");
+              CHECK(three.got_done && three.done.status == kDoneOk && !three.audio.empty(), "it synthesizes");
+              bool all_two = true;
+              for (int sample = 0; sample < 3; ++sample) {
+                  if (sample > 0) Sleep(200);
+                  const int one_n = thread_count(GetProcessId(single_process)), three_n = thread_count(GetProcessId(triple_process));
+                  std::printf("  threads: --threads 1 host %d, --threads 3 host %d (difference %d)\n", one_n, three_n, three_n - one_n);
+                  all_two = all_two && one_n > 0 && three_n == one_n + 2;
+              }
+              CHECK(all_two, "the --threads 3 host has exactly 2 threads more than the --threads 1 host (three samples)");
+              CHECK(triple_client.send_shutdown(), "shutdown sent to the --threads 3 host");
+              { Frame f; CHECK(triple_client.read(f, 5000) == PipeStream::ReadStatus::Ok && f.type == MsgType::Done, "done after shutdown"); }
+              triple_client.close();
+              DWORD code = 99;
+              CHECK(wait_exit(triple_process, 10000, &code) && code == 0, "it exited with 0");
+          }
+          if (triple_process) CloseHandle(triple_process);
       } }
 
     std::printf("14. a CANCEL ends the synthesis that is running (on the one-thread host)\n");
     ULONGLONG long_ms = 0, short_ms = 0;
     if (single_up) {
         const ULONGLONG tl = GetTickCount64();
-        auto full = synth_and_collect(client, kLong);
+        auto full = synth_and_collect(client, kLong, false, 120000);
         long_ms = GetTickCount64() - tl;
         CHECK(full.got_done && full.done.status == kDoneOk && !full.audio.empty(), "the long sentence synthesizes");
         const ULONGLONG ts = GetTickCount64();
@@ -496,13 +530,10 @@ int wmain(int argc, wchar_t** argv) {
         SynthRequest rl; rl.request_id = client.next_request_id(); rl.text = kLong; rl.voice_id = kVoice;
         SynthRequest rs; rs.request_id = client.next_request_id(); rs.text = "Hello again."; rs.voice_id = kVoice;
         bool sent = client.send_synth(rl);
-        // The long one is being synthesized once its first AUDIO came.
-        if (!wait_first_audio(client, rl.request_id, 2000)) {
-            std::printf("  no audio of the long sentence within 2 s of the SYNTH: the timing checks are skipped\n");
-            ++g_skipped;
-            client.send_cancel(rl.request_id);
-            collect(client, rl.request_id, false, 30000);
-        } else {
+        // The long sentence is one inference (under 510 tokens), so its first AUDIO comes only when it is done: it is
+        // in the middle of that inference a third of its uncancelled time after the SYNTH.
+        Sleep(static_cast<DWORD>(long_ms / 3));
+        {
             sent = client.send_synth(rs) && sent;         // and the short one waits behind it
             sent = client.send_cancel(rl.request_id) && sent;
             const ULONGLONG cancel_at = GetTickCount64();
@@ -541,17 +572,14 @@ int wmain(int argc, wchar_t** argv) {
         ++g_skipped;
     } else if (timed) {
         HostClient d; std::wstring e;
-        const bool up = d.connect(single, 30000, [] { return false; }, e) == HostClient::ConnectResult::Ok;
+        const bool up = d.connect(single, 60000, [] { return false; }, e) == HostClient::ConnectResult::Ok;
         CHECK(up, "a second client connected");
         if (up) {
             SynthRequest r; r.request_id = d.next_request_id(); r.text = kLong; r.voice_id = kVoice;
             CHECK(d.send_synth(r), "it asked for the long sentence");
-            const bool running = wait_first_audio(d, r.request_id, 2000);   // and it is being synthesized
+            Sleep(static_cast<DWORD>(long_ms / 3));   // in the middle of its one inference (section 14)
             d.close();
-            if (!running) {
-                std::printf("  no audio of the long sentence within 2 s of the SYNTH: skipped\n");
-                ++g_skipped;
-            } else {
+            {
                 const ULONGLONG tl = GetTickCount64();
                 auto after = synth_and_collect(client, "Hello again.");
                 const ULONGLONG ms = GetTickCount64() - tl;
@@ -564,16 +592,14 @@ int wmain(int argc, wchar_t** argv) {
 
     std::printf("16. the working set at rest (the one-thread host)\n");
     if (single_up) {
-        auto big = synth_and_collect(client, kLong);
+        auto big = synth_and_collect(client, kLong, false, 120000);
         auto hello_again = synth_and_collect(client, "Hello again.");
         CHECK(big.got_done && big.done.status == kDoneOk && hello_again.got_done && hello_again.done.status == kDoneOk,
               "the long sentence in full, then \"Hello again.\"");
         PROCESS_MEMORY_COUNTERS pmc{}; pmc.cb = sizeof pmc;
         const bool read = GetProcessMemoryInfo(single_process, &pmc, sizeof pmc) != FALSE;
         std::printf("  working set %.1f MB (peak %.1f MB)\n", pmc.WorkingSetSize / 1048576.0, pmc.PeakWorkingSetSize / 1048576.0);
-        // Piper's limit, kept for phase 2's model backend (its value is to be measured again then); the stub uses
-        // a few MB.
-        CHECK(read && pmc.WorkingSetSize < size_t{240} << 20, "its working set at rest is below 240 MB");
+        CHECK(read && pmc.WorkingSetSize < size_t{kRestLimitMb} << 20, "its working set at rest is below 450 MB (kRestLimitMb)");
         CHECK(client.send_shutdown(), "shutdown sent to it");
         { Frame f; CHECK(client.read(f, 5000) == PipeStream::ReadStatus::Ok && f.type == MsgType::Done, "done after shutdown"); }
         client.close();

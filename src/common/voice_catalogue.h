@@ -31,6 +31,8 @@ struct VoiceCatalogue {
 };
 
 constexpr wchar_t kCatalogueFileName[] = L"voices.json";
+constexpr wchar_t kModelFileName[] = L"kokoro-v1.0.onnx";   // <model_dir>\kokoro-v1.0.onnx, the fp32 model
+constexpr wchar_t kVoicesFolderName[] = L"voices";          // <model_dir>\voices\<id>.bin
 constexpr wchar_t kDefaultVoiceId[] = L"af_heart";   // the catalogue's default and the token's DefaultVoice
 
 // <install_dir>\model: the model, its voices\<id>.bin and voices.json (read-only, written by Setup).

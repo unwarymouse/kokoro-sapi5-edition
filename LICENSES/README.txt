@@ -22,6 +22,6 @@ which does not hold it). Its build script (build.py) fetches the exact sources o
   https://github.com/espeak-ng/espeak-ng; its English dictionary (espeak-ng-data/en_dict) is to be compiled
   from eSpeak NG's dictionary sources (dictsource/en_*) at that commit with the changes in patches/espeak-ng
   of this source applied (the dictionary no longer says "roman" before a Roman numeral, November 2026)
-- ONNX Runtime 1.22.0 (onnxruntime.dll, onnxruntime_providers_shared.dll), the official Windows x64 release:
-  https://github.com/microsoft/onnxruntime/releases/tag/v1.22.0
+- ONNX Runtime 1.32.0 (onnxruntime.dll, onnxruntime_providers_shared.dll), the official Windows x64 release:
+  https://github.com/microsoft/onnxruntime/releases/tag/v1.32.0
 - nlohmann/json 3.11.2 (a single header, json.hpp, compiled into the programs): https://github.com/nlohmann/json

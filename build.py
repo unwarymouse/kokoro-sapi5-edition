@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Build driver for Kokoro TTS, SAPI 5 edition (Windows, MSVC).
 
-    python build.py fetch                  pinned inputs: onnxruntime zip, eSpeak NG source archive, doctest, Inno Setup (portable)
-    python build.py build [--debug]        configure + build build/x64 and build/x86 (Ninja + MSVC from Visual Studio)
+    python build.py fetch                  pinned inputs: onnxruntime zip, eSpeak NG source archive, doctest, Inno Setup (portable),
+                                           the Kokoro model, its voices, config.json and misaki's lexicons (data/kokoro_downloads.json)
+    python build.py espeak [--force]       third_party/espeak-ng: eSpeak NG built from the pinned source (static, /MT, x64) and
+                                           its espeak-ng-data, the English dictionary compiled with patches/espeak-ng
+    python build.py build [--debug]        configure + build build/x64 and build/x86 (Ninja + MSVC from Visual Studio); lays out
+                                           build/model (the model and voices, hard-linked) for the tests
     python build.py test [--sapi]          unit tests (x64 + x86), the host test and the settings self-test (dark, then light);
                                            --sapi adds the SAPI smoke (after register-dev)
     python build.py stage                  dist/stage in the install layout
@@ -11,15 +15,18 @@
     python build.py register-dev           (elevated) COM-register the staged DLLs + a token pointing at dist/stage
                                            (refuses while the installed product owns the token)
     python build.py unregister-dev         (elevated) undo register-dev (only a token that points at dist/stage)
-    python build.py all                    build, test, stage, source-zip, installer
+    python build.py samples                build/samples: a WAV per language (and three English voices) through the host,
+                                           with the time each took
+    python build.py all                    espeak (when needed), build, test, stage, source-zip, installer
 
-Phase 1 (scaffold): the host synthesizes silence (src/host/stub_backend.cpp). The Kokoro model, its voices and the
-eSpeak NG build come in the next phases.
+Phase 2: the host synthesizes with Kokoro (ONNX Runtime + eSpeak NG); `--backend stub` keeps phase 1's silence for the
+fast deterministic tests. English uses eSpeak NG alone until the lexicon G2P (src/g2p_en) is merged.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -38,10 +45,10 @@ STAGE = DIST / "stage"
 TOOLS = ROOT / "tools"
 ARCHES = ("x64", "x86")
 
-ORT_VER = "1.22.0"
+ORT_VER = "1.32.0"   # 1.22.0 until phase 2: 1.32 rests about 220 MB lower with the Kokoro model, as fast
 ORT_ZIP = DOWNLOADS / "onnxruntime" / f"onnxruntime-win-x64-{ORT_VER}.zip"
 ORT_URL = f"https://github.com/microsoft/onnxruntime/releases/download/v{ORT_VER}/onnxruntime-win-x64-{ORT_VER}.zip"
-ORT_SHA = "174c616efc0271194488642a72f1a514e01487da4dfe84c49296d66e40ebe0da"
+ORT_SHA = "aaa1d04fcf86bd31e84b90bc0cbde80e632bd0720dcc5d8ba05c4fe45c09d127"
 ORT_DIR = BUILD / f"onnxruntime-win-x64-{ORT_VER}"   # the zip's root folder, unpacked
 ORT_DLLS = ("onnxruntime.dll", "onnxruntime_providers_shared.dll")
 INNO_EXE = DOWNLOADS / "innosetup" / "innosetup-6.7.3.exe"
@@ -51,16 +58,45 @@ ISCC = TOOLS / "innosetup" / "ISCC.exe"
 DOCTEST_URL = "https://raw.githubusercontent.com/doctest/doctest/v2.4.11/doctest/doctest.h"
 DOCTEST_SHA = "44faa038e9c3f9728efbda143748d01124ea0a27f4bf78f35a15d8fab2e039fb"   # the LF file, as committed
 # eSpeak NG at the commit Piper's libpiper pinned (the one patches/espeak-ng and the English dictionary checks below were
-# made against): GitHub's source archive of that commit, fetched only; it is built in phase 2.
+# made against): GitHub's source archive of that commit. `build.py espeak` unpacks it into ESPEAK_SRC, applies the
+# source patches of patches/espeak-ng (0002: the IPA output of 1.52.0 back), builds it in ESPEAK_BUILD and puts what
+# the host needs into ESPEAK_DIR.
 ESPEAK_COMMIT = "212928b394a96e8fd2096616bfd54e17845c48f6"
 ESPEAK_ZIP = DOWNLOADS / "espeak-ng" / f"espeak-ng-{ESPEAK_COMMIT}.zip"
 ESPEAK_URL = f"https://github.com/espeak-ng/espeak-ng/archive/{ESPEAK_COMMIT}.zip"
 ESPEAK_SHA = "abe04978a2ed21623153d713a5151342673ced9f67773b72a129b39396ea9b74"   # 19,523,850 bytes, fetched 2026-12-18
-# Upstream's en_dict at that commit (checked 2026-11-13 for the Piper edition): phase 2's dictionary compile must
-# reproduce it from the unpatched sources before it applies patches/espeak-ng (spec 3.4c).
+ESPEAK_ZIP_ROOT = f"espeak-ng-{ESPEAK_COMMIT}"   # the archive's one top-level folder
+# Upstream's en_dict at that commit (checked 2026-11-13 for the Piper edition): the dictionary compile must reproduce
+# it from the unpatched sources before it applies patches/espeak-ng (spec 3.4c).
 UPSTREAM_EN_DICT_SIZE = 168_204
 UPSTREAM_EN_DICT_SHA256 = "1053f74a34af38abb6fbd64b7838dacbc655a687c48ce1bb663d364a127b05de"
 ESPEAK_PATCHES = ROOT / "patches" / "espeak-ng"
+THIRD = ROOT / "third_party"
+ESPEAK_SRC = THIRD / "espeak-ng-src"     # the unpacked archive with the source patches (the dictionary patch works on copies)
+ESPEAK_BUILD = BUILD / "espeak-ng"       # its CMake build tree
+ESPEAK_DIR = THIRD / "espeak-ng"         # include/, lib/ (espeak-ng.lib, ucd.lib), bin/espeak-ng.exe, espeak-ng-data/
+ESPEAK_FILES = ("include/espeak-ng/speak_lib.h", "lib/espeak-ng.lib", "lib/ucd.lib", "bin/espeak-ng.exe",
+                "espeak-ng-data/phontab", "espeak-ng-data/phonindex", "espeak-ng-data/phondata",
+                "espeak-ng-data/intonations", "espeak-ng-data/en_dict")
+DICT_MANIFEST = "espeak-ng-patches.json"   # beside espeak-ng-data (not in it: the stage copies that folder whole)
+# eSpeak NG's build options: the library only phonemizes here (espeak_TextToPhonemes), so no audio output, no async
+# thread, no MBROLA, Klatt or speech-player synthesis and no libsonic. SONIC_LIB/SONIC_INC are given (and unused) only
+# so that its CMake does not clone libsonic from GitHub when it finds none. The static CRT, like the rest (/MT).
+ESPEAK_CMAKE_OPTIONS = (
+    "-DBUILD_SHARED_LIBS=OFF", "-DUSE_ASYNC=OFF", "-DUSE_MBROLA=OFF", "-DUSE_LIBSONIC=OFF", "-DUSE_LIBPCAUDIO=OFF",
+    "-DUSE_KLATT=OFF", "-DUSE_SPEECHPLAYER=OFF", "-DENABLE_TESTS=OFF", "-DESPEAK_BUILD_MANPAGES=OFF",
+    "-DSONIC_LIB=unused", "-DSONIC_INC=unused",
+    "-DEXTRA_cmn=OFF", "-DEXTRA_ru=OFF", "-DEXTRA_yue=OFF",   # the large extra word lists of languages Kokoro lacks here
+    "-DCMAKE_POLICY_DEFAULT_CMP0091=NEW", "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded",
+    # MSVC 19.5x refuses the compat headers' `#if __has_include_next(...)`: see that header
+    f"-DCMAKE_C_FLAGS_INIT=/FI{(ESPEAK_PATCHES / 'msvc-has-include-next.h').as_posix()}",
+)
+# The Kokoro downloads (model, voices, config.json, lexicons, licences), pinned in data/kokoro_downloads.json.
+KOKORO_PINS = ROOT / "data" / "kokoro_downloads.json"
+KOKORO_DL = DOWNLOADS / "kokoro"
+MODEL_FILE = "kokoro-v1.0.onnx"           # voice_catalogue.h kModelFileName
+TEST_MODEL = BUILD / "model"              # the model folder the tests use: hard links into downloads/kokoro
+SAMPLES = BUILD / "samples"
 
 ENGINE_CLSID = "{CBC5DA50-4E49-489D-B376-E9887EDE667A}"
 TOKEN_SUBKEY = r"SOFTWARE\Microsoft\Speech\Voices\Tokens\KokoroTTS"
@@ -160,6 +196,269 @@ def cmd_fetch(args):
         run([INNO_EXE, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/PORTABLE=1", f"/DIR={TOOLS / 'innosetup'}"])
     if not ISCC.exists():
         sys.exit("Inno Setup portable unpack failed: tools/innosetup/ISCC.exe missing")
+    fetch_kokoro()
+
+
+def kokoro_pins() -> list[dict]:
+    return json.loads(KOKORO_PINS.read_text(encoding="utf-8"))["files"]
+
+
+def fetch_kokoro():
+    """Every file of data/kokoro_downloads.json into downloads/kokoro/<path>, each one that is missing or whose
+    SHA-256 differs (download() checks the hash of a file already there, so a damaged copy is fetched again)."""
+    for pin in kokoro_pins():
+        dest = KOKORO_DL / pin["path"]
+        if dest.exists() and dest.stat().st_size == pin["bytes"] and sha256(dest) == pin["sha256"]:
+            continue
+        download(pin["url"], dest, pin["sha256"])
+
+
+def require_kokoro():
+    """Exits with what to do unless the model, the catalogue's voices and config.json are in downloads/kokoro (by
+    size: the hashes are checked by fetch, and hashing 325 MB on every build would cost seconds)."""
+    pins = {p["path"]: p for p in kokoro_pins()}
+    needed = [MODEL_FILE, "config.json"] + [f"voices/{v['id']}.bin" for v in catalogue_voices()]
+    for path in needed:
+        f = KOKORO_DL / path
+        if path not in pins:
+            sys.exit(f"data/kokoro_downloads.json pins no {path}")
+        if not f.is_file() or f.stat().st_size != pins[path]["bytes"]:
+            sys.exit(f"downloads/kokoro/{path} missing or damaged: run `python build.py fetch`")
+
+
+def catalogue_voices() -> list[dict]:
+    return json.loads(CATALOGUE.read_text(encoding="utf-8"))["voices"]
+
+
+def link_or_copy(src: Path, dest: Path):
+    """dest as a hard link to src (same volume), else a copy; one that is already src's file (same size and time, or
+    the same file) is left alone, so the 325 MB model is not copied again on every build."""
+    if dest.exists():
+        a, b = src.stat(), dest.stat()
+        if (a.st_ino and a.st_ino == b.st_ino and a.st_dev == b.st_dev) or \
+           (a.st_size == b.st_size and int(a.st_mtime) == int(b.st_mtime)):
+            return
+        dest.unlink()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.link(src, dest)
+    except OSError:
+        shutil.copy2(src, dest)
+
+
+def lay_out_model(dest: Path):
+    """dest/<model>, dest/voices/<id>.bin for every voice of the catalogue, and dest/voices.json: what the host's
+    --model-dir names. The model and the voices are hard links into downloads/kokoro where the volume allows."""
+    require_kokoro()
+    link_or_copy(KOKORO_DL / MODEL_FILE, dest / MODEL_FILE)
+    for v in catalogue_voices():
+        link_or_copy(KOKORO_DL / "voices" / f"{v['id']}.bin", dest / "voices" / f"{v['id']}.bin")
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(CATALOGUE, dest / CATALOGUE.name)
+
+
+def espeak_patch_hashes() -> dict[str, str]:
+    return {p.name: sha256(p) for p in sorted(ESPEAK_PATCHES.glob("*.patch"))}
+
+
+def espeak_problem(root: Path = ESPEAK_DIR) -> str | None:
+    """None when `root` is a complete eSpeak NG tree whose English dictionary was compiled with patches/espeak-ng as
+    they are now (its manifest names those patches and its en_dict); else what is wrong."""
+    missing = [f for f in ESPEAK_FILES if not (root / f).is_file()]
+    if missing:
+        return f"{missing[0]} is missing"
+    manifest = root / DICT_MANIFEST
+    if not manifest.is_file():
+        return f"{DICT_MANIFEST} is missing"
+    try:
+        m = json.loads(manifest.read_text(encoding="utf-8"))
+        commit, patches, en_dict_sha = m["espeak_ng_commit"], m["patches"], m["en_dict_sha256"]
+    except (ValueError, KeyError, TypeError) as e:
+        return f"{DICT_MANIFEST} cannot be read ({e!r})"
+    if commit != ESPEAK_COMMIT:
+        return f"it was built from eSpeak NG {commit}, not {ESPEAK_COMMIT}"
+    if patches != espeak_patch_hashes():
+        return f"{DICT_MANIFEST} names other patches than patches/espeak-ng holds"
+    if en_dict_sha == UPSTREAM_EN_DICT_SHA256:
+        return f"{DICT_MANIFEST} names upstream's en_dict, not one compiled with patches/espeak-ng"
+    if sha256(root / "espeak-ng-data" / "en_dict") != en_dict_sha:
+        return f"espeak-ng-data/en_dict is not the file {DICT_MANIFEST} names"
+    return None
+
+
+def require_espeak():
+    problem = espeak_problem()
+    if problem:
+        sys.exit(f"third_party/espeak-ng is not usable ({problem}): run `python build.py espeak`")
+
+
+def _differing_files(a: Path, b: Path) -> list[str]:
+    """The relative paths of the files that differ between two folders, or are in one of them only."""
+    fa = {p.relative_to(a).as_posix() for p in a.rglob("*") if p.is_file()}
+    fb = {p.relative_to(b).as_posix() for p in b.rglob("*") if p.is_file()}
+    return sorted((fa ^ fb) | {f for f in fa & fb if (a / f).read_bytes() != (b / f).read_bytes()})
+
+
+def espeak_patches(kind: str) -> list[Path]:
+    """patches/espeak-ng/*.patch of one kind: "source" (they change src/, applied to the unpacked source before it is
+    built) or "dictionary" (they change dictsource/, applied by compile_english_dictionary). A patch that touches both,
+    or neither, stops the build."""
+    out = []
+    for patch in sorted(ESPEAK_PATCHES.glob("*.patch")):
+        paths = [line.split()[2][2:] for line in patch.read_text(encoding="utf-8").splitlines() if line.startswith("diff --git a/")]
+        kinds = {"source" if p.startswith("src/") else "dictionary" if p.startswith("dictsource/") else "other" for p in paths}
+        if len(kinds) != 1 or "other" in kinds:
+            sys.exit(f"patches/espeak-ng/{patch.name} must change files under src/ only or under dictsource/ only")
+        if kind in kinds:
+            out.append(patch)
+    return out
+
+
+def unpack_espeak_source():
+    """third_party/espeak-ng-src: the pinned source archive unpacked, its top folder dropped, and the source patches of
+    patches/espeak-ng applied. A tree whose stamp records another archive or other patches is unpacked again."""
+    stamp = ESPEAK_SRC / ".kokoro-stamp.json"
+    want = {"archive_sha256": ESPEAK_SHA, "source_patches": {p.name: sha256(p) for p in espeak_patches("source")}}
+    if stamp.is_file() and json.loads(stamp.read_text(encoding="utf-8")) == want:
+        return
+    if not ESPEAK_ZIP.exists() or sha256(ESPEAK_ZIP) != ESPEAK_SHA:
+        sys.exit(f"{ESPEAK_ZIP.relative_to(ROOT).as_posix()} missing or damaged: run `python build.py fetch`")
+    if ESPEAK_SRC.exists():
+        shutil.rmtree(ESPEAK_SRC)
+    tmp = THIRD / "espeak-ng-src.unpack"
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    with zipfile.ZipFile(ESPEAK_ZIP) as z:
+        z.extractall(tmp)
+    (tmp / ESPEAK_ZIP_ROOT).rename(ESPEAK_SRC)
+    shutil.rmtree(tmp)
+    # GIT_CEILING_DIRECTORIES: git must not find this repository above third_party/ and read the paths against it.
+    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(THIRD))
+    for patch in espeak_patches("source"):
+        if subprocess.call(["git", "apply", "--whitespace=nowarn", str(patch)], cwd=str(ESPEAK_SRC), env=env) != 0:
+            sys.exit(f"patches/espeak-ng/{patch.name} does not apply to eSpeak NG {ESPEAK_COMMIT[:8]} (git's message above)")
+        print(f"  {patch.name}: applied to the source")
+    stamp.write_text(json.dumps(want, indent=2) + "\n", encoding="utf-8")
+
+
+def compile_english_dictionary(espeak_exe: Path, upstream_data: Path, dest_data: Path) -> dict:
+    """Puts into dest_data/en_dict the English dictionary compiled from eSpeak NG's pinned dictsource/en_* with
+    patches/espeak-ng applied, and returns the manifest that records it (the Piper edition's procedure, spec 3.4c).
+    upstream_data is the espeak-ng-data the build compiled, unchanged. The sources are read from the pinned archive
+    itself, never from the unpacked tree: the copies are patched in a work folder under build/. (The source patches
+    change the library's text output only, not the dictionary compiler.) The unpatched sources
+    are compiled first and must give upstream's en_dict byte for byte, the proof that this procedure reproduces
+    upstream's file, so that the shipped one differs from it by the patch alone."""
+    patches = espeak_patches("dictionary")
+    if not patches:
+        sys.exit("patches/espeak-ng holds no dictionary *.patch")
+    work = BUILD / "espeak-ng-dict"
+    if work.exists():
+        shutil.rmtree(work)
+    (work / "dictsource").mkdir(parents=True)
+    shutil.copytree(upstream_data, work / "espeak-ng-data")
+    prefix = f"{ESPEAK_ZIP_ROOT}/dictsource/"
+    with zipfile.ZipFile(ESPEAK_ZIP) as z:
+        sources = sorted(n for n in z.namelist() if n.startswith(prefix + "en_") and "/" not in n[len(prefix):])
+        for name in sources:
+            (work / "dictsource" / name[len(prefix):]).write_bytes(z.read(name))
+    names = [n[len(prefix):] for n in sources]
+    print(f"  English dictionary sources from eSpeak NG {ESPEAK_COMMIT[:8]}: {', '.join(names)}")
+
+    def compile_en():
+        run([espeak_exe, f"--path={work}", "--compile=en"], cwd=work / "dictsource")
+
+    compile_en()
+    changed = _differing_files(work / "espeak-ng-data", upstream_data)
+    if changed:
+        sys.exit(f"compiling eSpeak NG's unpatched English sources did not reproduce the built data ({', '.join(changed)} "
+                 f"differ, in {work}): the dictionary cannot be patched by this procedure")
+    unpatched = work / "espeak-ng-data" / "en_dict"
+    if unpatched.stat().st_size != UPSTREAM_EN_DICT_SIZE or sha256(unpatched) != UPSTREAM_EN_DICT_SHA256:
+        sys.exit(f"compiling eSpeak NG's unpatched English sources gave an en_dict of {unpatched.stat().st_size:,} bytes, "
+                 f"sha256 {sha256(unpatched)}, not upstream's ({UPSTREAM_EN_DICT_SIZE:,} bytes, "
+                 f"{UPSTREAM_EN_DICT_SHA256}): the dictionary cannot be patched by this procedure")
+    print(f"  unpatched: en_dict is upstream's byte for byte ({UPSTREAM_EN_DICT_SIZE:,} bytes, {UPSTREAM_EN_DICT_SHA256})")
+    # GIT_CEILING_DIRECTORIES: git must not find this repository above build/ and read the patch's paths against it.
+    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(BUILD))
+    git = ["git", "apply", "--whitespace=nowarn"]
+    for patch in patches:
+        before = {n: (work / "dictsource" / n).read_bytes() for n in names}
+        if subprocess.call(git + ["--check", str(patch)], cwd=str(work), env=env) != 0:
+            sys.exit(f"patches/espeak-ng/{patch.name} does not apply to eSpeak NG {ESPEAK_COMMIT[:8]}'s English "
+                     f"dictionary sources (git's message above)")
+        if subprocess.call(git + [str(patch)], cwd=str(work), env=env) != 0:
+            sys.exit(f"patches/espeak-ng/{patch.name} passed git apply --check but could not be applied")
+        if all((work / "dictsource" / n).read_bytes() == b for n, b in before.items()):
+            sys.exit(f"{patch.name} changed none of the English dictionary sources")
+        print(f"  {patch.name}: applied")
+    compile_en()
+    changed = _differing_files(work / "espeak-ng-data", upstream_data)
+    if changed != ["en_dict"]:
+        sys.exit(f"the patched English sources changed {', '.join(changed) or 'nothing'} in the data, not en_dict alone "
+                 f"(in {work})")
+    shutil.copy2(work / "espeak-ng-data" / "en_dict", dest_data / "en_dict")
+    en_dict = dest_data / "en_dict"
+    print(f"  patched: en_dict {en_dict.stat().st_size:,} bytes, sha256 {sha256(en_dict)}")
+    return {"about": "espeak-ng-data/en_dict is compiled by `python build.py espeak` from eSpeak NG's dictsource/en_* "
+                     "with these patches applied; build, test and stage refuse a tree whose files differ from it",
+            "espeak_ng_commit": ESPEAK_COMMIT,
+            "patches": espeak_patch_hashes(),
+            "en_dict_sha256": sha256(en_dict),
+            "en_dict_size": en_dict.stat().st_size,
+            "upstream_en_dict_sha256": sha256(upstream_data / "en_dict"),
+            "upstream_en_dict_size": (upstream_data / "en_dict").stat().st_size}
+
+
+def cmd_espeak(args):
+    """third_party/espeak-ng from the pinned source: the static library (x64, /MT) and its headers, espeak-ng.exe (the
+    dictionary compiler) and espeak-ng-data with the patched English dictionary. Skipped when the tree is complete and
+    matches the pins and patches, unless --force. The new tree is put together beside the old one first."""
+    if not getattr(args, "force", False) and espeak_problem() is None:
+        print("third_party/espeak-ng is up to date")
+        return
+    unpack_espeak_source()
+    env = vc_env("x64")
+    if ESPEAK_BUILD.exists():   # from scratch: a cache from other options would keep them
+        shutil.rmtree(ESPEAK_BUILD)
+    run(["cmake", "-S", ESPEAK_SRC, "-B", ESPEAK_BUILD, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+         *ESPEAK_CMAKE_OPTIONS], env)
+    run(["cmake", "--build", ESPEAK_BUILD], env)
+    new = THIRD / "espeak-ng.new"
+    if new.exists():
+        shutil.rmtree(new)
+    (new / "lib").mkdir(parents=True)
+    (new / "bin").mkdir()
+    shutil.copytree(ESPEAK_SRC / "src" / "include" / "espeak-ng", new / "include" / "espeak-ng")
+    shutil.copy2(ESPEAK_BUILD / "src" / "libespeak-ng" / "espeak-ng.lib", new / "lib" / "espeak-ng.lib")
+    shutil.copy2(ESPEAK_BUILD / "src" / "ucd-tools" / "ucd.lib", new / "lib" / "ucd.lib")
+    shutil.copy2(ESPEAK_BUILD / "src" / "espeak-ng.exe", new / "bin" / "espeak-ng.exe")
+    data = ESPEAK_BUILD / "espeak-ng-data"
+    shutil.copytree(data, new / "espeak-ng-data")
+    for licence in ("COPYING", "COPYING.APACHE", "COPYING.BSD2", "COPYING.UCD"):
+        shutil.copy2(ESPEAK_SRC / licence, new / licence)
+    try:
+        manifest = compile_english_dictionary(new / "bin" / "espeak-ng.exe", data, new / "espeak-ng-data")
+    except BaseException:
+        shutil.rmtree(new, ignore_errors=True)
+        raise
+    (new / DICT_MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    problem = espeak_problem(new)
+    if problem:
+        sys.exit(f"the new eSpeak NG tree in {new} is not usable: {problem}")
+    old = THIRD / "espeak-ng.old"
+    if old.exists():
+        shutil.rmtree(old)
+    if ESPEAK_DIR.exists():
+        try:
+            ESPEAK_DIR.rename(old)
+        except OSError as e:
+            shutil.rmtree(new)
+            sys.exit(f"third_party/espeak-ng is in use ({e}); close what uses its files (a test, a host) and run again")
+    new.rename(ESPEAK_DIR)
+    shutil.rmtree(old, ignore_errors=True)
+    size = sum(p.stat().st_size for p in (ESPEAK_DIR / "espeak-ng-data").rglob("*") if p.is_file())
+    print(f"third_party/espeak-ng ready (espeak-ng-data {size / 1048576:.1f} MB)")
 
 
 def require_onnxruntime() -> Path:
@@ -177,12 +476,18 @@ def cmd_build(args):
     for need in ("doctest.h", "json.hpp"):
         if not (VENDOR / need).exists():
             sys.exit(f"vendor/{need} missing: run `python build.py fetch`")
+    # The x64 host and its tests: eSpeak NG, ONNX Runtime's headers and DLLs, the model's vocabulary (src/host)
+    require_espeak()
+    require_onnxruntime()
+    require_kokoro()
     cfg = "Debug" if args.debug else "Release"
     for arch in ARCHES:
         env = vc_env(arch)
         b = BUILD / arch
-        run(["cmake", "-S", ROOT, "-B", b, "-G", "Ninja", f"-DCMAKE_BUILD_TYPE={cfg}"], env)
+        run(["cmake", "-S", ROOT, "-B", b, "-G", "Ninja", f"-DCMAKE_BUILD_TYPE={cfg}",
+             f"-DPython3_EXECUTABLE={sys.executable}", f"-DKOKORO_ORT_DIR={ORT_DIR.as_posix()}"], env)
         run(["cmake", "--build", b], env)
+    lay_out_model(TEST_MODEL)   # what the tests' hosts read (hard links: nothing is copied again)
 
 
 def require_built(exe: Path) -> Path:
@@ -198,16 +503,21 @@ def cmd_test(args):
     for arch in ARCHES:
         run([BUILD / arch / "tests" / "unit_tests.exe"], cwd=ROOT)
     # Every one of them is built with x64 (tests/CMakeLists.txt): a missing one fails the run instead of being skipped.
-    # Phase 1's host reads the catalogue only (data/ holds voices.json); its espeak-ng-data is not used yet.
+    # Both read the model folder cmd_build lays out (build/model) and the eSpeak NG data of third_party/espeak-ng.
+    require_espeak()
+    lay_out_model(TEST_MODEL)
+    espeak_data = ESPEAK_DIR / "espeak-ng-data"
+    run([require_built(BUILD / "x64" / "tests" / "kokoro_test.exe"), "--model-dir", TEST_MODEL, "--espeak-data", espeak_data],
+        cwd=ROOT)
     host_test = require_built(BUILD / "x64" / "tests" / "host_test.exe")
     run([host_test, "--host", BUILD / "x64" / "src" / "host" / "KokoroSapiHost.exe",
-         "--model-dir", ROOT / "data", "--espeak-data", ROOT / "data"], cwd=ROOT)
+         "--model-dir", TEST_MODEL, "--espeak-data", espeak_data], cwd=ROOT)
     settings_exe = require_built(BUILD / "x64" / "src" / "settings" / "KokoroVoiceSettings.exe")
     # The self-test's voice tab checks start the staged host (on a pipe of their own): stage it when it is missing
     # or older than the build, or the stage lacks the voice catalogue.
     built_host = BUILD / "x64" / "src" / "host" / "KokoroSapiHost.exe"
     staged_host = STAGE / "bin" / "KokoroSapiHost.exe"
-    stage_incomplete = not (STAGE / "model" / "voices.json").exists()
+    stage_incomplete = stage_problem() is not None
     if stage_incomplete or not staged_host.exists() or staged_host.stat().st_mtime < built_host.stat().st_mtime:
         print("staging for the settings self-test")
         cmd_stage(args)
@@ -259,11 +569,31 @@ def _retire_on_error(func, path, exc_info):
         raise exc_info[1]
 
 
+def stage_problem() -> str | None:
+    """None when dist/stage holds the model, every voice of the catalogue and the eSpeak NG data of third_party/espeak-ng
+    (its English dictionary the patched one); else what is missing or differs."""
+    model = STAGE / "model"
+    for f in [MODEL_FILE, CATALOGUE.name] + [f"voices/{v['id']}.bin" for v in catalogue_voices()]:
+        if not (model / f).is_file():
+            return f"model/{f} is missing"
+    if (model / MODEL_FILE).stat().st_size != (KOKORO_DL / MODEL_FILE).stat().st_size:
+        return f"model/{MODEL_FILE} is not the downloaded model"
+    data = STAGE / "espeak-ng-data"
+    if not (data / "en_dict").is_file():
+        return "espeak-ng-data/en_dict is missing"
+    manifest = json.loads((ESPEAK_DIR / DICT_MANIFEST).read_text(encoding="utf-8"))
+    if sha256(data / "en_dict") != manifest["en_dict_sha256"]:
+        return "espeak-ng-data/en_dict is not the patched dictionary of third_party/espeak-ng"
+    return None
+
+
 def cmd_stage(args):
     bias = sorted((ROOT / "data" / "bias").glob("*.json"))   # the normalization bias dictionaries (data/bias/README.md)
     if not bias:
         sys.exit("data/bias holds no *.json dictionary")
     ort = require_onnxruntime()
+    require_espeak()
+    require_kokoro()
     if STAGE.exists():   # deletes everything it can, .old files left by an earlier stage included
         if sys.version_info >= (3, 12):
             shutil.rmtree(STAGE, onexc=lambda func, path, exc: _retire_on_error(func, path, (type(exc), exc, None)))
@@ -277,15 +607,26 @@ def cmd_stage(args):
     for exe in ("src/host/KokoroSapiHost.exe", "src/settings/KokoroVoiceSettings.exe"):
         src = require_built(BUILD / "x64" / exe)
         shutil.copy2(src, STAGE / "bin" / src.name)
-    for name in ORT_DLLS:   # for phase 2's model backend; phase 1's stub host does not load them
+    for name in ORT_DLLS:   # the host loads them from its own folder (kokoro_model.cpp)
         shutil.copy2(ort / "lib" / name, STAGE / "bin" / name)
     for dll in vc_runtime_dlls():
         shutil.copy2(dll, STAGE / "bin" / dll.name)
     if (ROOT / "LICENSES").exists():
         shutil.copytree(ROOT / "LICENSES", STAGE / "LICENSES", dirs_exist_ok=True)
-    shutil.copy2(CATALOGUE, STAGE / "model" / CATALOGUE.name)
+    # The model and the voices as hard links into downloads/kokoro where the volume allows (325 MB not copied on every
+    # stage); the installer compiler reads them like any file. Then the catalogue.
+    lay_out_model(STAGE / "model")
+    # eSpeak NG's data, the English dictionary compiled with patches/espeak-ng among it (engine and settings look for
+    # <install dir>/espeak-ng-data).
+    shutil.copytree(ESPEAK_DIR / "espeak-ng-data", STAGE / "espeak-ng-data")
+    differing = _differing_files(ESPEAK_DIR / "espeak-ng-data", STAGE / "espeak-ng-data")
+    if differing:
+        sys.exit(f"dist/stage/espeak-ng-data differs from third_party/espeak-ng's: {differing[:5]}")
     for f in bias:   # the dictionaries only, not the README
         shutil.copy2(f, STAGE / "bias" / f.name)
+    problem = stage_problem()
+    if problem:
+        sys.exit(f"dist/stage is incomplete after staging: {problem}")
     print(f"staged into {STAGE}")
 
 
@@ -343,8 +684,9 @@ def refuse_released_package():
 
 def cmd_installer(args):
     refuse_released_package()   # before the source zip or anything else is written into dist
-    if not (STAGE / "model" / "voices.json").exists() or not (STAGE / "bin" / "KokoroSapiHost.exe").exists():
-        sys.exit("dist/stage is incomplete: run `python build.py stage` before `installer`")
+    problem = stage_problem() if (STAGE / "bin" / "KokoroSapiHost.exe").exists() else "bin/KokoroSapiHost.exe is missing"
+    if problem:
+        sys.exit(f"dist/stage is incomplete ({problem}): run `python build.py stage` before `installer`")
     cmd_source_zip(args)   # the other package of the release, beside the setup
     _compile_installer()
     if (ROOT / ".git").exists():
@@ -447,8 +789,19 @@ def cmd_unregister_dev(args):
     print("dev registration removed")
 
 
+def cmd_samples(args):
+    """build/samples/*.wav: one passage per language (and the voices af_heart, am_michael, bf_emma), rendered by the
+    built host through its pipe, as an application would get it; kokoro_samples prints the time each took."""
+    require_espeak()
+    lay_out_model(TEST_MODEL)
+    run([require_built(BUILD / "x64" / "tests" / "kokoro_samples.exe"),
+         "--host", require_built(BUILD / "x64" / "src" / "host" / "KokoroSapiHost.exe"),
+         "--model-dir", TEST_MODEL, "--espeak-data", ESPEAK_DIR / "espeak-ng-data", "--out", SAMPLES], cwd=ROOT)
+
+
 def cmd_all(args):
     refuse_released_package()   # before an hour of building ends in the refusal
+    cmd_espeak(args)            # a no-op when third_party/espeak-ng is up to date
     cmd_build(args)
     cmd_test(args)
     cmd_stage(args)
@@ -459,6 +812,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("fetch").set_defaults(fn=cmd_fetch)
+    e = sub.add_parser("espeak")
+    e.add_argument("--force", action="store_true", help="build it again even when third_party/espeak-ng is up to date")
+    e.set_defaults(fn=cmd_espeak)
+    sub.add_parser("samples").set_defaults(fn=cmd_samples)
     b = sub.add_parser("build")
     b.add_argument("--debug", action="store_true")
     b.set_defaults(fn=cmd_build)
@@ -475,7 +832,7 @@ def main():
     a.add_argument("--sapi", action="store_true")
     a.set_defaults(fn=cmd_all)
     args = p.parse_args()
-    for name, default in (("debug", False), ("sapi", False)):
+    for name, default in (("debug", False), ("sapi", False), ("force", False)):
         if not hasattr(args, name):
             setattr(args, name, default)
     args.fn(args)

@@ -29,6 +29,10 @@ target_include_directories(kokoro_version INTERFACE "${CMAKE_BINARY_DIR}/generat
 add_subdirectory(src/common)
 add_subdirectory(src/engine)
 if(KOKORO_X64)
+  # The English lexicon G2P (src/host/g2p.h), when its library is in the tree; src/host links it if so.
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/g2p_en/CMakeLists.txt")
+    add_subdirectory(src/g2p_en)
+  endif()
   add_subdirectory(src/host)
   add_subdirectory(src/settings)
 endif()

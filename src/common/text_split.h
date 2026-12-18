@@ -30,7 +30,7 @@ inline bool is_low_surrogate(wchar_t c) { return c >= 0xDC00 && c <= 0xDFFF; }
 // the character before it (char_weight: it costs 1; text_rules: it extends a character).
 bool is_combining_mark(wchar_t c);
 
-// Sentence pieces. A sentence ends at . ! ? U+2026 U+3002 U+FF01 U+FF1F (plus any directly following
+// Sentence pieces. A sentence ends at . ! ? U+2026 U+0964 U+0965 (the Devanagari danda) U+3002 U+FF01 U+FF1F (plus any directly following
 // terminators and closing quotes or brackets: " ' ) ] U+2019 U+201D and the CJK U+300D U+300F U+3011
 // U+3009 U+300B U+FF09 U+FF63) when followed by whitespace or the end (a run holding one of the CJK
 // U+3002 U+FF01 U+FF1F ends it whatever follows: CJK text puts no space after them), or at a line break
