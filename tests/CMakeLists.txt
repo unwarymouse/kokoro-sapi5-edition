@@ -40,6 +40,7 @@ if(KOKORO_X64)
   # build/samples: a WAV per language through the host's pipe (python build.py samples)
   add_executable(kokoro_samples kokoro_samples/kokoro_samples.cpp)
   target_link_libraries(kokoro_samples PRIVATE kokoro_common)
+  add_subdirectory(g2p_en_test)
 endif()
 # End-to-end through SAPI for both bitnesses; needs `python build.py register-dev` first, so it is not an add_test.
 add_executable(sapi_smoke sapi_smoke/sapi_smoke.cpp)
