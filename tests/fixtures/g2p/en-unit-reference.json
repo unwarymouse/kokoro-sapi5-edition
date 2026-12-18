@@ -1,0 +1,4151 @@
+[
+{
+"kind": "stem_s",
+"dialect": "us",
+"args": [
+"churches",
+"NNS"
+],
+"expected": "ʧˈɜɹʧᵻz"
+},
+{
+"kind": "stem_s",
+"dialect": "us",
+"args": [
+"cats",
+"NNS"
+],
+"expected": "kˈæts"
+},
+{
+"kind": "stem_s",
+"dialect": "us",
+"args": [
+"babies",
+"NNS"
+],
+"expected": "bˈAbiz"
+},
+{
+"kind": "stem_s",
+"dialect": "us",
+"args": [
+"dogs",
+"NNS"
+],
+"expected": "dˈɔɡz"
+},
+{
+"kind": "stem_s",
+"dialect": "us",
+"args": [
+"wolves",
+"NNS"
+],
+"expected": null
+},
+{
+"kind": "stem_s",
+"dialect": "us",
+"args": [
+"James's",
+"NNS"
+],
+"expected": "ʤˈAmzᵻz"
+},
+{
+"kind": "stem_s",
+"dialect": "us",
+"args": [
+"teachers'",
+"NNS"
+],
+"expected": null
+},
+{
+"kind": "stem_s",
+"dialect": "us",
+"args": [
+"boxes",
+"NNS"
+],
+"expected": "bˈɑksᵻz"
+},
+{
+"kind": "stem_s",
+"dialect": "us",
+"args": [
+"buses",
+"NNS"
+],
+"expected": "bˈʌsᵻz"
+},
+{
+"kind": "stem_ed",
+"dialect": "us",
+"args": [
+"walked",
+"VBD"
+],
+"expected": "wˈɔkt"
+},
+{
+"kind": "stem_ed",
+"dialect": "us",
+"args": [
+"wanted",
+"VBD"
+],
+"expected": "wˈɑntᵻd"
+},
+{
+"kind": "stem_ed",
+"dialect": "us",
+"args": [
+"needed",
+"VBD"
+],
+"expected": "nˈidᵻd"
+},
+{
+"kind": "stem_ed",
+"dialect": "us",
+"args": [
+"planted",
+"VBD"
+],
+"expected": "plˈæntᵻd"
+},
+{
+"kind": "stem_ed",
+"dialect": "us",
+"args": [
+"stopped",
+"VBD"
+],
+"expected": null
+},
+{
+"kind": "stem_ed",
+"dialect": "us",
+"args": [
+"gamboled",
+"VBD"
+],
+"expected": "ɡˈæmbəld"
+},
+{
+"kind": "stem_ed",
+"dialect": "us",
+"args": [
+"frolicked",
+"VBD"
+],
+"expected": null
+},
+{
+"kind": "stem_ed",
+"dialect": "us",
+"args": [
+"mended",
+"VBD"
+],
+"expected": "mˈɛndid"
+},
+{
+"kind": "stem_ed",
+"dialect": "us",
+"args": [
+"painted",
+"VBD"
+],
+"expected": "pˈAntᵻd"
+},
+{
+"kind": "stem_ing",
+"dialect": "us",
+"args": [
+"running",
+"VBG"
+],
+"expected": "ɹˈʌnɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "us",
+"args": [
+"jumping",
+"VBG"
+],
+"expected": "ʤˈʌmpɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "us",
+"args": [
+"making",
+"VBG"
+],
+"expected": "mˌAkɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "us",
+"args": [
+"hoping",
+"VBG"
+],
+"expected": "hˈɑpɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "us",
+"args": [
+"sitting",
+"VBG"
+],
+"expected": "sˈɪɾɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "us",
+"args": [
+"knitting",
+"VBG"
+],
+"expected": "nˈɪɾɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "us",
+"args": [
+"zigzagging",
+"VBG"
+],
+"expected": "zˈɪɡzˌæɡɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "us",
+"args": [
+"tinkering",
+"VBG"
+],
+"expected": "tˈɪŋkəɹɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "us",
+"args": [
+"humming",
+"VBG"
+],
+"expected": "hˈʌmɪŋ"
+},
+{
+"kind": "nnp",
+"dialect": "us",
+"args": [
+"BBC"
+],
+"expected": "bˌibˌisˈi"
+},
+{
+"kind": "nnp",
+"dialect": "us",
+"args": [
+"NASA"
+],
+"expected": "ˌɛnˌAˌɛsˈA"
+},
+{
+"kind": "nnp",
+"dialect": "us",
+"args": [
+"U.S."
+],
+"expected": "jˌuˈɛs"
+},
+{
+"kind": "nnp",
+"dialect": "us",
+"args": [
+"FBI"
+],
+"expected": "ˌɛfbˌiˈI"
+},
+{
+"kind": "nnp",
+"dialect": "us",
+"args": [
+"Ph.D."
+],
+"expected": "pˌiˌAʧdˈi"
+},
+{
+"kind": "nnp",
+"dialect": "us",
+"args": [
+"abc"
+],
+"expected": "ˌAbˌisˈi"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"the",
+"DT",
+true
+],
+"expected": "ði"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"the",
+"DT",
+false
+],
+"expected": "ðə"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"The",
+"DT",
+null
+],
+"expected": "ðə"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"THE",
+"DT",
+true
+],
+"expected": "ði"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"a",
+"DT",
+null
+],
+"expected": "ɐ"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"A",
+"NNP",
+null
+],
+"expected": "ˈA"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"an",
+"DT",
+true
+],
+"expected": "ɐn"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"AN",
+"NNP",
+true
+],
+"expected": "ˌAˈɛn"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"to",
+"TO",
+true
+],
+"expected": "tʊ"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"to",
+"TO",
+false
+],
+"expected": "tə"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"to",
+"TO",
+null
+],
+"expected": "tu"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"TO",
+"TO",
+true
+],
+"expected": "tʊ"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"in",
+"IN",
+false
+],
+"expected": "ɪn"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"in",
+"RP",
+false
+],
+"expected": "ˈɪn"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"in",
+"IN",
+null
+],
+"expected": "ˈɪn"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"I",
+"PRP",
+null
+],
+"expected": "ˌI"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"by",
+"RB",
+null
+],
+"expected": "bˈI"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"by",
+"IN",
+null
+],
+"expected": null
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"am",
+"VBP",
+true
+],
+"expected": "ɐm"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"am",
+"VBP",
+null
+],
+"expected": "æm"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"AM",
+"NNP",
+true
+],
+"expected": "ˌAˈɛm"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"am",
+"NN",
+true
+],
+"expected": "ˌAˈɛm"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"used",
+"VBD",
+false
+],
+"expected": "jˈust"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"used",
+"NN",
+false
+],
+"expected": "jˈuzd"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"vs.",
+"IN",
+false
+],
+"expected": "vˈɜɹsəs"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"vs",
+"IN",
+true
+],
+"expected": "vˈɜɹsəs"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"&",
+"CC",
+false
+],
+"expected": "ænd"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"%",
+"NN",
+true
+],
+"expected": "pəɹsˈɛnt"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"+",
+"SYM",
+true
+],
+"expected": "plˈʌs"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"@",
+"IN",
+true
+],
+"expected": "æt"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+".",
+"ADD",
+true
+],
+"expected": "dˌɑt"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"/",
+"ADD",
+false
+],
+"expected": "slˌæʃ"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"e.g.",
+"RB",
+true
+],
+"expected": "ˌiʤˈi"
+},
+{
+"kind": "special",
+"dialect": "us",
+"args": [
+"hello",
+"UH",
+true
+],
+"expected": null
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"record",
+"VB",
+false
+],
+"expected": "ɹəkˈɔɹd"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"record",
+"NN",
+false
+],
+"expected": "ɹˈɛkəɹd"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"read",
+"VBD",
+false
+],
+"expected": "ɹˈɛd"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"read",
+"VB",
+false
+],
+"expected": "ɹˈid"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"close",
+"JJ",
+false
+],
+"expected": "klˈOs"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"close",
+"VB",
+false
+],
+"expected": "klˈOz"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"wound",
+"VBD",
+false
+],
+"expected": "wˈWnd"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"that",
+"DT",
+false
+],
+"expected": "ðˈæt"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"that",
+"IN",
+false
+],
+"expected": "ðæt"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"have",
+"VBP",
+null
+],
+"expected": "hˈæv"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"have",
+"VBP",
+false
+],
+"expected": "hæv"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"NASA",
+"NNP",
+false
+],
+"expected": "nˈæsə"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"ACT",
+"NN",
+false
+],
+"expected": "ˌAsˌitˈi"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"ACT",
+"VB",
+false
+],
+"expected": "ˈækt"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"NOT",
+"NNP",
+false
+],
+"expected": "ˌɛnˌOtˈi"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"NOT",
+"RB",
+false
+],
+"expected": "nˌɑt"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"Paris",
+"NNP",
+false
+],
+"expected": "pˈɛɹəs"
+},
+{
+"kind": "lookup",
+"dialect": "us",
+"args": [
+"xyzzy",
+"NN",
+false
+],
+"expected": "ˌɛkswˌIzˌizˌiwˈI"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"Hello",
+"UH"
+],
+"expected": "həlˈO"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"HELLO",
+"UH"
+],
+"expected": "həlˈO"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"Paris",
+"NNP"
+],
+"expected": "pˈɛɹəs"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"STOP",
+"VB"
+],
+"expected": "stˈɑp"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"STOP",
+"NNP"
+],
+"expected": "stˈɑp"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"don",
+"VBP"
+],
+"expected": "dˈɑn"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"n't",
+"RB"
+],
+"expected": null
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"'s",
+"POS"
+],
+"expected": "s"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"'ll",
+"MD"
+],
+"expected": "əl"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"Walked",
+"VBD"
+],
+"expected": "wˈɔkt"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"café",
+"NN"
+],
+"expected": null
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"1990s",
+"CD"
+],
+"expected": "nˌIntˈin nˈIndiz"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"3rd",
+"JJ"
+],
+"expected": "θˈɜɹd"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"21st",
+"JJ"
+],
+"expected": "twˈɛnti fˈɜɹst"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"1,234",
+"CD"
+],
+"expected": "wˈʌn θˈWzᵊnd tˈu hˈʌndɹəd θˈɜɹɾi fˈɔɹ"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"98.6",
+"CD"
+],
+"expected": "nˈIndi ˈAt pYnt sˈɪks"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"2024",
+"CD"
+],
+"expected": "twˈɛnti twˈɛnti fˈɔɹ"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"12.50",
+"CD"
+],
+"expected": "twˈɛlv pYnt fˈIv"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"-5",
+"CD"
+],
+"expected": "mˈInəs fˈIv"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+".75",
+"CD"
+],
+"expected": "pYnt sˈɛvən fˈIv"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"1.2.3",
+"CD"
+],
+"expected": "wˈʌn tˈu θɹˈi"
+},
+{
+"kind": "call",
+"dialect": "us",
+"args": [
+"ﬁne",
+"JJ"
+],
+"expected": "fˈIn"
+},
+{
+"kind": "call_currency",
+"dialect": "us",
+"args": [
+"12.50",
+"$"
+],
+"expected": "twˈɛlv dˈɑləɹz ænd fˈɪfti sˈɛnts"
+},
+{
+"kind": "call_currency",
+"dialect": "us",
+"args": [
+"300",
+"£"
+],
+"expected": "θɹˈi hˈʌndɹəd pˈWndz"
+},
+{
+"kind": "call_currency",
+"dialect": "us",
+"args": [
+"1",
+"$"
+],
+"expected": "wˈʌn dˈɑləɹ"
+},
+{
+"kind": "call_currency",
+"dialect": "us",
+"args": [
+"0.99",
+"$"
+],
+"expected": "nˈIndi nˈIn sˈɛnts"
+},
+{
+"kind": "call_currency",
+"dialect": "us",
+"args": [
+"45",
+"€"
+],
+"expected": "fˈɔɹɾi fˈIv jˈʊɹOz"
+},
+{
+"kind": "stem_s",
+"dialect": "gb",
+"args": [
+"churches",
+"NNS"
+],
+"expected": "ʧˈɜːʧɪz"
+},
+{
+"kind": "stem_s",
+"dialect": "gb",
+"args": [
+"cats",
+"NNS"
+],
+"expected": "kˈats"
+},
+{
+"kind": "stem_s",
+"dialect": "gb",
+"args": [
+"babies",
+"NNS"
+],
+"expected": "bˈAbiz"
+},
+{
+"kind": "stem_s",
+"dialect": "gb",
+"args": [
+"dogs",
+"NNS"
+],
+"expected": "dˈɒɡz"
+},
+{
+"kind": "stem_s",
+"dialect": "gb",
+"args": [
+"wolves",
+"NNS"
+],
+"expected": null
+},
+{
+"kind": "stem_s",
+"dialect": "gb",
+"args": [
+"James's",
+"NNS"
+],
+"expected": "ʤˈAmzɪz"
+},
+{
+"kind": "stem_s",
+"dialect": "gb",
+"args": [
+"teachers'",
+"NNS"
+],
+"expected": null
+},
+{
+"kind": "stem_s",
+"dialect": "gb",
+"args": [
+"boxes",
+"NNS"
+],
+"expected": "bˈɒksɪz"
+},
+{
+"kind": "stem_s",
+"dialect": "gb",
+"args": [
+"buses",
+"NNS"
+],
+"expected": "bˈʌsɪz"
+},
+{
+"kind": "stem_ed",
+"dialect": "gb",
+"args": [
+"walked",
+"VBD"
+],
+"expected": "wˈɔːkt"
+},
+{
+"kind": "stem_ed",
+"dialect": "gb",
+"args": [
+"wanted",
+"VBD"
+],
+"expected": "wˈɒntɪd"
+},
+{
+"kind": "stem_ed",
+"dialect": "gb",
+"args": [
+"needed",
+"VBD"
+],
+"expected": "nˈiːdɪd"
+},
+{
+"kind": "stem_ed",
+"dialect": "gb",
+"args": [
+"planted",
+"VBD"
+],
+"expected": "plˈɑːntɪd"
+},
+{
+"kind": "stem_ed",
+"dialect": "gb",
+"args": [
+"stopped",
+"VBD"
+],
+"expected": null
+},
+{
+"kind": "stem_ed",
+"dialect": "gb",
+"args": [
+"gamboled",
+"VBD"
+],
+"expected": "ɡˈambᵊld"
+},
+{
+"kind": "stem_ed",
+"dialect": "gb",
+"args": [
+"frolicked",
+"VBD"
+],
+"expected": null
+},
+{
+"kind": "stem_ed",
+"dialect": "gb",
+"args": [
+"mended",
+"VBD"
+],
+"expected": "mˈɛndid"
+},
+{
+"kind": "stem_ed",
+"dialect": "gb",
+"args": [
+"painted",
+"VBD"
+],
+"expected": "pˈAntɪd"
+},
+{
+"kind": "stem_ing",
+"dialect": "gb",
+"args": [
+"running",
+"VBG"
+],
+"expected": "ɹˈʌnɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "gb",
+"args": [
+"jumping",
+"VBG"
+],
+"expected": "ʤˈʌmpɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "gb",
+"args": [
+"making",
+"VBG"
+],
+"expected": "mˌAkɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "gb",
+"args": [
+"hoping",
+"VBG"
+],
+"expected": "hˈɒpɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "gb",
+"args": [
+"sitting",
+"VBG"
+],
+"expected": "sˈɪtɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "gb",
+"args": [
+"knitting",
+"VBG"
+],
+"expected": "nˈɪtɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "gb",
+"args": [
+"zigzagging",
+"VBG"
+],
+"expected": "zˈɪɡzaɡɪŋ"
+},
+{
+"kind": "stem_ing",
+"dialect": "gb",
+"args": [
+"tinkering",
+"VBG"
+],
+"expected": null
+},
+{
+"kind": "stem_ing",
+"dialect": "gb",
+"args": [
+"humming",
+"VBG"
+],
+"expected": "hˈʌmɪŋ"
+},
+{
+"kind": "nnp",
+"dialect": "gb",
+"args": [
+"BBC"
+],
+"expected": "bˌiːbˌiːsˈiː"
+},
+{
+"kind": "nnp",
+"dialect": "gb",
+"args": [
+"NASA"
+],
+"expected": "ˌɛnˌAˌɛsˈA"
+},
+{
+"kind": "nnp",
+"dialect": "gb",
+"args": [
+"U.S."
+],
+"expected": "jˌuːˈɛs"
+},
+{
+"kind": "nnp",
+"dialect": "gb",
+"args": [
+"FBI"
+],
+"expected": "ˌɛfbˌiːˈI"
+},
+{
+"kind": "nnp",
+"dialect": "gb",
+"args": [
+"Ph.D."
+],
+"expected": "pˌiːˌAʧdˈiː"
+},
+{
+"kind": "nnp",
+"dialect": "gb",
+"args": [
+"abc"
+],
+"expected": "ˌAbˌiːsˈiː"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"the",
+"DT",
+true
+],
+"expected": "ði"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"the",
+"DT",
+false
+],
+"expected": "ðə"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"The",
+"DT",
+null
+],
+"expected": "ðə"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"THE",
+"DT",
+true
+],
+"expected": "ði"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"a",
+"DT",
+null
+],
+"expected": "ɐ"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"A",
+"NNP",
+null
+],
+"expected": "ˈA"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"an",
+"DT",
+true
+],
+"expected": "ɐn"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"AN",
+"NNP",
+true
+],
+"expected": "ˌAˈɛn"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"to",
+"TO",
+true
+],
+"expected": "tʊ"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"to",
+"TO",
+false
+],
+"expected": "tə"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"to",
+"TO",
+null
+],
+"expected": "tuː"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"TO",
+"TO",
+true
+],
+"expected": "tʊ"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"in",
+"IN",
+false
+],
+"expected": "ɪn"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"in",
+"RP",
+false
+],
+"expected": "ˈɪn"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"in",
+"IN",
+null
+],
+"expected": "ˈɪn"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"I",
+"PRP",
+null
+],
+"expected": "ˌI"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"by",
+"RB",
+null
+],
+"expected": "bˈI"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"by",
+"IN",
+null
+],
+"expected": null
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"am",
+"VBP",
+true
+],
+"expected": "ɐm"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"am",
+"VBP",
+null
+],
+"expected": "am"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"AM",
+"NNP",
+true
+],
+"expected": "ˌAˈɛm"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"am",
+"NN",
+true
+],
+"expected": "ˌAˈɛm"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"used",
+"VBD",
+false
+],
+"expected": "jˈuːst"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"used",
+"NN",
+false
+],
+"expected": "jˈuːzd"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"vs.",
+"IN",
+false
+],
+"expected": "vˈɜːsəs"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"vs",
+"IN",
+true
+],
+"expected": "vˈɜːsəs"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"&",
+"CC",
+false
+],
+"expected": "and"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"%",
+"NN",
+true
+],
+"expected": "pəsˈɛnt"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"+",
+"SYM",
+true
+],
+"expected": "plˈʌs"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"@",
+"IN",
+true
+],
+"expected": "at"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+".",
+"ADD",
+true
+],
+"expected": "dˌɒt"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"/",
+"ADD",
+false
+],
+"expected": "slˌaʃ"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"e.g.",
+"RB",
+true
+],
+"expected": "ˌiːʤˈiː"
+},
+{
+"kind": "special",
+"dialect": "gb",
+"args": [
+"hello",
+"UH",
+true
+],
+"expected": null
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"record",
+"VB",
+false
+],
+"expected": "ɹɪkˈɔːd"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"record",
+"NN",
+false
+],
+"expected": "ɹˈɛkɔːd"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"read",
+"VBD",
+false
+],
+"expected": "ɹˈɛd"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"read",
+"VB",
+false
+],
+"expected": "ɹˈiːd"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"close",
+"JJ",
+false
+],
+"expected": "klˈQs"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"close",
+"VB",
+false
+],
+"expected": "klˈQz"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"wound",
+"VBD",
+false
+],
+"expected": "wˈWnd"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"that",
+"DT",
+false
+],
+"expected": "ðˈat"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"that",
+"IN",
+false
+],
+"expected": "ðat"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"have",
+"VBP",
+null
+],
+"expected": "hˈav"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"have",
+"VBP",
+false
+],
+"expected": "hav"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"NASA",
+"NNP",
+false
+],
+"expected": "nˈasə"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"ACT",
+"NN",
+false
+],
+"expected": "ˌAsˌiːtˈiː"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"ACT",
+"VB",
+false
+],
+"expected": "ˈakt"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"NOT",
+"NNP",
+false
+],
+"expected": "ˌɛnˌQtˈiː"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"NOT",
+"RB",
+false
+],
+"expected": "nˌɒt"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"Paris",
+"NNP",
+false
+],
+"expected": "pˈaɹɪs"
+},
+{
+"kind": "lookup",
+"dialect": "gb",
+"args": [
+"xyzzy",
+"NN",
+false
+],
+"expected": "ˌɛkswˌIzˌiːzˌiːwˈI"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"Hello",
+"UH"
+],
+"expected": "həlˈQ"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"HELLO",
+"UH"
+],
+"expected": "həlˈQ"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"Paris",
+"NNP"
+],
+"expected": "pˈaɹɪs"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"STOP",
+"VB"
+],
+"expected": "stˈɒp"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"STOP",
+"NNP"
+],
+"expected": "stˈɒp"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"don",
+"VBP"
+],
+"expected": "dˈɒn"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"n't",
+"RB"
+],
+"expected": null
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"'s",
+"POS"
+],
+"expected": "s"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"'ll",
+"MD"
+],
+"expected": null
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"Walked",
+"VBD"
+],
+"expected": "wˈɔːkt"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"café",
+"NN"
+],
+"expected": null
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"1990s",
+"CD"
+],
+"expected": "nˌIntˈiːn nˈIntiz"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"3rd",
+"JJ"
+],
+"expected": "θˈɜːd"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"21st",
+"JJ"
+],
+"expected": "twˈɛnti fˈɜːst"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"1,234",
+"CD"
+],
+"expected": "wˈʌn θˈWzᵊnd tˈuː hˈʌndɹəd θˈɜːti fˈɔː"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"98.6",
+"CD"
+],
+"expected": "nˈInti ˈAt pYnt sˈɪks"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"2024",
+"CD"
+],
+"expected": "twˈɛnti twˈɛnti fˈɔː"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"12.50",
+"CD"
+],
+"expected": "twˈɛlv pYnt fˈIv"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"-5",
+"CD"
+],
+"expected": "mˈInəs fˈIv"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+".75",
+"CD"
+],
+"expected": "pYnt sˈɛvᵊn fˈIv"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"1.2.3",
+"CD"
+],
+"expected": "wˈʌn tˈuː θɹˈiː"
+},
+{
+"kind": "call",
+"dialect": "gb",
+"args": [
+"ﬁne",
+"JJ"
+],
+"expected": "fˈIn"
+},
+{
+"kind": "call_currency",
+"dialect": "gb",
+"args": [
+"12.50",
+"$"
+],
+"expected": "twˈɛlv dˈɒləz and fˈɪfti sˈɛnts"
+},
+{
+"kind": "call_currency",
+"dialect": "gb",
+"args": [
+"300",
+"£"
+],
+"expected": "θɹˈiː hˈʌndɹəd pˈWndz"
+},
+{
+"kind": "call_currency",
+"dialect": "gb",
+"args": [
+"1",
+"$"
+],
+"expected": "wˈʌn dˈɒlə"
+},
+{
+"kind": "call_currency",
+"dialect": "gb",
+"args": [
+"0.99",
+"$"
+],
+"expected": "nˈInti nˈIn sˈɛnts"
+},
+{
+"kind": "call_currency",
+"dialect": "gb",
+"args": [
+"45",
+"€"
+],
+"expected": "fˈɔːti fˈIv jˈʊəɹQz"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+0
+],
+"expected": "zero"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+0
+],
+"expected": "zeroth"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+7
+],
+"expected": "seven"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+7
+],
+"expected": "seventh"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+13
+],
+"expected": "thirteen"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+13
+],
+"expected": "thirteenth"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+21
+],
+"expected": "twenty-one"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+21
+],
+"expected": "twenty-first"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+99
+],
+"expected": "ninety-nine"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+99
+],
+"expected": "ninety-ninth"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+100
+],
+"expected": "one hundred"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+100
+],
+"expected": "one hundredth"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+101
+],
+"expected": "one hundred and one"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+101
+],
+"expected": "one hundred and first"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+110
+],
+"expected": "one hundred and ten"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+110
+],
+"expected": "one hundred and tenth"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+999
+],
+"expected": "nine hundred and ninety-nine"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+999
+],
+"expected": "nine hundred and ninety-ninth"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+1000
+],
+"expected": "one thousand"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+1000
+],
+"expected": "one thousandth"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+1001
+],
+"expected": "one thousand and one"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+1001
+],
+"expected": "one thousand and first"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+1050
+],
+"expected": "one thousand and fifty"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+1050
+],
+"expected": "one thousand and fiftieth"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+1234
+],
+"expected": "one thousand, two hundred and thirty-four"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+1234
+],
+"expected": "one thousand, two hundred and thirty-fourth"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+2000
+],
+"expected": "two thousand"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+2000
+],
+"expected": "two thousandth"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+100000
+],
+"expected": "one hundred thousand"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+100000
+],
+"expected": "one hundred thousandth"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+1234567
+],
+"expected": "one million, two hundred and thirty-four thousand, five hundred and sixty-seven"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+1234567
+],
+"expected": "one million, two hundred and thirty-four thousand, five hundred and sixty-seventh"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+2000500
+],
+"expected": "two million, five hundred"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+2000500
+],
+"expected": "two million, five hundredth"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+2000050
+],
+"expected": "two million and fifty"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+2000050
+],
+"expected": "two million and fiftieth"
+},
+{
+"kind": "cardinal",
+"dialect": "",
+"args": [
+1000000000
+],
+"expected": "one billion"
+},
+{
+"kind": "ordinal",
+"dialect": "",
+"args": [
+1000000000
+],
+"expected": "one billionth"
+},
+{
+"kind": "year",
+"dialect": "",
+"args": [
+1066
+],
+"expected": "ten sixty-six"
+},
+{
+"kind": "year",
+"dialect": "",
+"args": [
+1900
+],
+"expected": "nineteen hundred"
+},
+{
+"kind": "year",
+"dialect": "",
+"args": [
+1905
+],
+"expected": "nineteen oh-five"
+},
+{
+"kind": "year",
+"dialect": "",
+"args": [
+1987
+],
+"expected": "nineteen eighty-seven"
+},
+{
+"kind": "year",
+"dialect": "",
+"args": [
+2000
+],
+"expected": "two thousand"
+},
+{
+"kind": "year",
+"dialect": "",
+"args": [
+2005
+],
+"expected": "two thousand and five"
+},
+{
+"kind": "year",
+"dialect": "",
+"args": [
+2010
+],
+"expected": "twenty ten"
+},
+{
+"kind": "year",
+"dialect": "",
+"args": [
+2024
+],
+"expected": "twenty twenty-four"
+},
+{
+"kind": "year",
+"dialect": "",
+"args": [
+1600
+],
+"expected": "sixteen hundred"
+},
+{
+"kind": "year",
+"dialect": "",
+"args": [
+999
+],
+"expected": "nine ninety-nine"
+},
+{
+"kind": "float",
+"dialect": "",
+"args": [
+"98.6"
+],
+"expected": "ninety-eight point six"
+},
+{
+"kind": "float",
+"dialect": "",
+"args": [
+"10.5"
+],
+"expected": "ten point five"
+},
+{
+"kind": "float",
+"dialect": "",
+"args": [
+"3.14"
+],
+"expected": "three point one four"
+},
+{
+"kind": "float",
+"dialect": "",
+"args": [
+"0.5"
+],
+"expected": "zero point five"
+},
+{
+"kind": "float",
+"dialect": "",
+"args": [
+"3.05"
+],
+"expected": "three point zero five"
+},
+{
+"kind": "float",
+"dialect": "",
+"args": [
+"12.0"
+],
+"expected": "twelve"
+},
+{
+"kind": "float",
+"dialect": "",
+"args": [
+"10.50"
+],
+"expected": "ten point five"
+},
+{
+"kind": "float",
+"dialect": "",
+"args": [
+"0.30000000000000004"
+],
+"expected": "zero point three zero zero zero zero zero zero zero zero zero zero zero zero zero zero zero four"
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"B2B"
+],
+"expected": [
+"B",
+"2",
+"B"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"camelCase"
+],
+"expected": [
+"camel",
+"Case"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"XMLHttpRequest"
+],
+"expected": [
+"XMLHttp",
+"Request"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"rock'n'roll"
+],
+"expected": [
+"rock'n'r",
+"oll"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"O'Reilly"
+],
+"expected": [
+"O'R",
+"eilly"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"-12.5"
+],
+"expected": [
+"-12.5"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"dogs'"
+],
+"expected": [
+"dogs",
+"'"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"'tis"
+],
+"expected": [
+"'",
+"tis"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"state-of-the-art"
+],
+"expected": [
+"state",
+"-",
+"of",
+"-",
+"the",
+"-",
+"art"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"1,234.5"
+],
+"expected": [
+"1,234.5"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"a_b"
+],
+"expected": [
+"a",
+"_",
+"b"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"iPhone"
+],
+"expected": [
+"i",
+"Phone"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"eBay"
+],
+"expected": [
+"e",
+"Bay"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"McDonald"
+],
+"expected": [
+"Mc",
+"Donald"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"ABCs"
+],
+"expected": [
+"ABCs"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"hello!!"
+],
+"expected": [
+"hello",
+"!",
+"!"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"’90s"
+],
+"expected": [
+"’",
+"90",
+"s"
+]
+},
+{
+"kind": "subtokenize",
+"dialect": "",
+"args": [
+"x--y"
+],
+"expected": [
+"x",
+"--",
+"y"
+]
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ðə",
+-2
+],
+"expected": "ðə"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ðə",
+-1
+],
+"expected": "ðə"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ðə",
+-0.5
+],
+"expected": "ðə"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ðə",
+0
+],
+"expected": "ðˌə"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ðə",
+0.5
+],
+"expected": "ðˌə"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ðə",
+1
+],
+"expected": "ðˌə"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ðə",
+2
+],
+"expected": "ðˈə"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"hˈɛlO",
+-2
+],
+"expected": "hɛlO"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"hˈɛlO",
+-1
+],
+"expected": "hˌɛlO"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"hˈɛlO",
+-0.5
+],
+"expected": "hˌɛlO"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"hˈɛlO",
+0
+],
+"expected": "hˌɛlO"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"hˈɛlO",
+0.5
+],
+"expected": "hˈɛlO"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"hˈɛlO",
+1
+],
+"expected": "hˈɛlO"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"hˈɛlO",
+2
+],
+"expected": "hˈɛlO"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"kˈæt",
+-2
+],
+"expected": "kæt"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"kˈæt",
+-1
+],
+"expected": "kˌæt"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"kˈæt",
+-0.5
+],
+"expected": "kˌæt"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"kˈæt",
+0
+],
+"expected": "kˌæt"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"kˈæt",
+0.5
+],
+"expected": "kˈæt"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"kˈæt",
+1
+],
+"expected": "kˈæt"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"kˈæt",
+2
+],
+"expected": "kˈæt"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ɡˌʊd",
+-2
+],
+"expected": "ɡʊd"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ɡˌʊd",
+-1
+],
+"expected": "ɡʊd"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ɡˌʊd",
+-0.5
+],
+"expected": "ɡˌʊd"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ɡˌʊd",
+0
+],
+"expected": "ɡˌʊd"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ɡˌʊd",
+0.5
+],
+"expected": "ɡˌʊd"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ɡˌʊd",
+1
+],
+"expected": "ɡˈʊd"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ɡˌʊd",
+2
+],
+"expected": "ɡˈʊd"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ɐ",
+-2
+],
+"expected": "ɐ"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ɐ",
+-1
+],
+"expected": "ɐ"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ɐ",
+-0.5
+],
+"expected": "ɐ"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ɐ",
+0
+],
+"expected": "ɐ"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ɐ",
+0.5
+],
+"expected": "ɐ"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ɐ",
+1
+],
+"expected": "ɐ"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ɐ",
+2
+],
+"expected": "ɐ"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"mˌIkɹəsˈɔft",
+-2
+],
+"expected": "mIkɹəsɔft"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"mˌIkɹəsˈɔft",
+-1
+],
+"expected": "mIkɹəsˌɔft"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"mˌIkɹəsˈɔft",
+-0.5
+],
+"expected": "mIkɹəsˌɔft"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"mˌIkɹəsˈɔft",
+0
+],
+"expected": "mIkɹəsˌɔft"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"mˌIkɹəsˈɔft",
+0.5
+],
+"expected": "mˌIkɹəsˈɔft"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"mˌIkɹəsˈɔft",
+1
+],
+"expected": "mˌIkɹəsˈɔft"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"mˌIkɹəsˈɔft",
+2
+],
+"expected": "mˌIkɹəsˈɔft"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"bk",
+-2
+],
+"expected": "bk"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"bk",
+-1
+],
+"expected": "bk"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"bk",
+-0.5
+],
+"expected": "bk"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"bk",
+0
+],
+"expected": "bk"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"bk",
+0.5
+],
+"expected": "bk"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"bk",
+1
+],
+"expected": "bk"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"bk",
+2
+],
+"expected": "bk"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ˌAˈɛm",
+-2
+],
+"expected": "Aɛm"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ˌAˈɛm",
+-1
+],
+"expected": "Aˌɛm"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ˌAˈɛm",
+-0.5
+],
+"expected": "Aˌɛm"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ˌAˈɛm",
+0
+],
+"expected": "Aˌɛm"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ˌAˈɛm",
+0.5
+],
+"expected": "ˌAˈɛm"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ˌAˈɛm",
+1
+],
+"expected": "ˌAˈɛm"
+},
+{
+"kind": "stress",
+"dialect": "",
+"args": [
+"ˌAˈɛm",
+2
+],
+"expected": "ˌAˈɛm"
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"hello  world"
+],
+"expected": [
+[
+"hello",
+" "
+],
+[
+" ",
+""
+],
+[
+"world",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"a\nb"
+],
+"expected": [
+[
+"a",
+""
+],
+[
+"\n",
+""
+],
+[
+"b",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"don't."
+],
+"expected": [
+[
+"do",
+""
+],
+[
+"n't",
+""
+],
+[
+".",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"(a.m.)"
+],
+"expected": [
+[
+"(",
+""
+],
+[
+"a.m.",
+""
+],
+[
+")",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"U.S."
+],
+"expected": [
+[
+"U.S.",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"state-of-the-art"
+],
+"expected": [
+[
+"state",
+""
+],
+[
+"-",
+""
+],
+[
+"of",
+""
+],
+[
+"-",
+""
+],
+[
+"the",
+""
+],
+[
+"-",
+""
+],
+[
+"art",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"Y'all shouldn't've"
+],
+"expected": [
+[
+"Y'all",
+" "
+],
+[
+"should",
+""
+],
+[
+"n't",
+""
+],
+[
+"'ve",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"$12.50"
+],
+"expected": [
+[
+"$",
+""
+],
+[
+"12.50",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"e.g."
+],
+"expected": [
+[
+"e.g.",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"10:30"
+],
+"expected": [
+[
+"10:30",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"3/4"
+],
+"expected": [
+[
+"3/4",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"1990s"
+],
+"expected": [
+[
+"1990s",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"co-op's"
+],
+"expected": [
+[
+"co",
+""
+],
+[
+"-",
+""
+],
+[
+"op",
+""
+],
+[
+"'s",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"'Tis"
+],
+"expected": [
+[
+"'",
+""
+],
+[
+"Tis",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"O'Reilly"
+],
+"expected": [
+[
+"O'Reilly",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"\"Hi,\" she"
+],
+"expected": [
+[
+"\"",
+""
+],
+[
+"Hi",
+""
+],
+[
+",",
+""
+],
+[
+"\"",
+" "
+],
+[
+"she",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"well..."
+],
+"expected": [
+[
+"well",
+""
+],
+[
+"...",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"?!"
+],
+"expected": [
+[
+"?",
+""
+],
+[
+"!",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"--"
+],
+"expected": [
+[
+"--",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"a--b"
+],
+"expected": [
+[
+"a",
+""
+],
+[
+"--",
+""
+],
+[
+"b",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"5km"
+],
+"expected": [
+[
+"5",
+""
+],
+[
+"km",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"C++"
+],
+"expected": [
+[
+"C++",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"50%"
+],
+"expected": [
+[
+"50",
+""
+],
+[
+"%",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"#1"
+],
+"expected": [
+[
+"#",
+""
+],
+[
+"1",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"hello@x.com"
+],
+"expected": [
+[
+"hello@x.com",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"www.google.com"
+],
+"expected": [
+[
+"www.google.com",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"3rd"
+],
+"expected": [
+[
+"3rd",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"end.Next"
+],
+"expected": [
+[
+"end",
+""
+],
+[
+".",
+""
+],
+[
+"Next",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"1.2m by 0.8m."
+],
+"expected": [
+[
+"1.2",
+""
+],
+[
+"m",
+" "
+],
+[
+"by",
+" "
+],
+[
+"0.8",
+""
+],
+[
+"m.",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"Mr. Brown's dog"
+],
+"expected": [
+[
+"Mr.",
+" "
+],
+[
+"Brown",
+""
+],
+[
+"'s",
+" "
+],
+[
+"dog",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"It's 9am."
+],
+"expected": [
+[
+"It",
+""
+],
+[
+"'s",
+" "
+],
+[
+"9",
+""
+],
+[
+"am",
+""
+],
+[
+".",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"and/or"
+],
+"expected": [
+[
+"and/or",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"pre-1990"
+],
+"expected": [
+[
+"pre-1990",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"x—y"
+],
+"expected": [
+[
+"x",
+""
+],
+[
+"—",
+""
+],
+[
+"y",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"Wait…what"
+],
+"expected": [
+[
+"Wait",
+""
+],
+[
+"…",
+""
+],
+[
+"what",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"(maybe),"
+],
+"expected": [
+[
+"(",
+""
+],
+[
+"maybe",
+""
+],
+[
+")",
+""
+],
+[
+",",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"I'm—"
+],
+"expected": [
+[
+"I",
+""
+],
+[
+"'m",
+""
+],
+[
+"—",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"U.K.'s"
+],
+"expected": [
+[
+"U.K.",
+""
+],
+[
+"'s",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"she said: 'no'"
+],
+"expected": [
+[
+"she",
+" "
+],
+[
+"said",
+""
+],
+[
+":",
+" "
+],
+[
+"'",
+""
+],
+[
+"no",
+""
+],
+[
+"'",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"N.Y.C."
+],
+"expected": [
+[
+"N.Y.C.",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"can't"
+],
+"expected": [
+[
+"ca",
+""
+],
+[
+"n't",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"Can't"
+],
+"expected": [
+[
+"Ca",
+""
+],
+[
+"n't",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"CAN'T"
+],
+"expected": [
+[
+"CAN'T",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"gonna"
+],
+"expected": [
+[
+"gon",
+""
+],
+[
+"na",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"dunno"
+],
+"expected": [
+[
+"dunno",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"'90s"
+],
+"expected": [
+[
+"'",
+""
+],
+[
+"90s",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"ma'am"
+],
+"expected": [
+[
+"ma'am",
+""
+]
+]
+},
+{
+"kind": "tokenize",
+"dialect": "",
+"args": [
+"o'clock"
+],
+"expected": [
+[
+"o'clock",
+""
+]
+]
+}
+]

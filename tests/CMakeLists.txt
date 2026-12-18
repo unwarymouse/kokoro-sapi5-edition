@@ -31,6 +31,7 @@ if(KOKORO_X64)
   target_link_libraries(unit_tests PRIVATE uxtheme dwmapi comctl32)
   add_executable(host_test host_test/host_test.cpp)
   target_link_libraries(host_test PRIVATE kokoro_common)
+  add_subdirectory(g2p_en_test)
 endif()
 # End-to-end through SAPI for both bitnesses; needs `python build.py register-dev` first, so it is not an add_test.
 add_executable(sapi_smoke sapi_smoke/sapi_smoke.cpp)
