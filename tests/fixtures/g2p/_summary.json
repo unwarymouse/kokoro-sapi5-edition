@@ -1,0 +1,71 @@
+{
+ "en-us": {
+  "sentences": 156,
+  "digit_sentences": 15,
+  "tokens_non_digit_by_source": {
+   "gold": 1050,
+   "punct": 296,
+   "special_rule": 227,
+   "silver": 77,
+   "stem_gold": 45,
+   "espeak": 35,
+   "composite": 18,
+   "nnp_spelled": 12,
+   "number": 1
+  }
+ },
+ "en-gb": {
+  "sentences": 156,
+  "digit_sentences": 15,
+  "tokens_non_digit_by_source": {
+   "gold": 1042,
+   "punct": 296,
+   "special_rule": 227,
+   "silver": 93,
+   "stem_gold": 39,
+   "espeak": 36,
+   "composite": 15,
+   "nnp_spelled": 12,
+   "number": 1
+  }
+ },
+ "es": {
+  "sentences": 30
+ },
+ "fr-fr": {
+  "sentences": 30
+ },
+ "it": {
+  "sentences": 30
+ },
+ "pt-br": {
+  "sentences": 30
+ },
+ "hi": {
+  "sentences": 31
+ },
+ "en-oov-words": {
+  "words": 48
+ },
+ "dropped_chars": {
+  "es": [
+   "¡",
+   "¿"
+  ]
+ },
+ "dropped_chars_codepoints": {
+  "es": {
+   "¡": "U+00A1 INVERTED EXCLAMATION MARK",
+   "¿": "U+00BF INVERTED QUESTION MARK"
+  }
+ },
+ "versions": {
+  "python": "3.12.0 (tags/v3.12.0:0fb18b0, Oct  2 2023, 13:03:39) [MSC v.1935 64 bit (AMD64)]",
+  "misaki": "0.9.4",
+  "kokoro": "0.9.4",
+  "phonemizer-fork": "3.3.2",
+  "spacy": "3.8.21",
+  "espeak-ng": "1.52.0",
+  "espeakng_loader_library": "espeak-ng.dll"
+ }
+}

@@ -1,0 +1,12 @@
+diff --git a/dictsource/en_list b/dictsource/en_list
+index b4f8148e..03ac5482 100644
+--- a/dictsource/en_list
++++ b/dictsource/en_list
+@@ -478,7 +478,6 @@ _0M10   n0n'Ili@n
+ 
+ ?!3 _0and	@n
+ _dpt	pOInt
+-_roman	roUm@n_
+ 
+ _#st	st
+ _#nd	@nd

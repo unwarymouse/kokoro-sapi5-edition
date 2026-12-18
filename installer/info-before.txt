@@ -1,0 +1,13 @@
+Kokoro TTS adds free, natural-sounding voices to Windows.
+
+After installation, "Kokoro TTS" appears in the voice list of every program that uses Windows
+text to speech (SAPI 5): the Speech control panel, screen readers such as NVDA, reading tools
+such as Balabolka, and many games.
+
+The installer includes the Kokoro-82M model with 41 voices in American and British English,
+Spanish, French, Italian, Brazilian Portuguese and Hindi. Open Kokoro TTS Voice Settings
+(Start menu, or the Settings... button in the Speech control panel) to choose the voice and
+the speed.
+
+Kokoro TTS is free software under the GNU GPL v3. The Kokoro model and voices are licensed
+Apache 2.0; see the LICENSES folder after installation.

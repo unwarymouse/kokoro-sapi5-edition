@@ -1,0 +1,3355 @@
+[
+ {
+  "word": "Zyxwvut",
+  "en-us": {
+   "espeak_raw": "zˈɪkswvʌt",
+   "fallback_phonemes": "zˈɪkswvʌt",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    68,
+    156,
+    102,
+    53,
+    61,
+    65,
+    64,
+    138,
+    62
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "zˈɪkswvʌt",
+   "g2p_alone_token_ids": [
+    68,
+    156,
+    102,
+    53,
+    61,
+    65,
+    64,
+    138,
+    62
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "zˈɪkswvʌt",
+   "fallback_phonemes": "zˈɪkswvʌt",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    68,
+    156,
+    102,
+    53,
+    61,
+    65,
+    64,
+    138,
+    62
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "zˈɪkswvʌt",
+   "g2p_alone_token_ids": [
+    68,
+    156,
+    102,
+    53,
+    61,
+    65,
+    64,
+    138,
+    62
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "blorptastic",
+  "en-us": {
+   "espeak_raw": "blɔː^ɹptˈe^ɪstɪk",
+   "fallback_phonemes": "blɔɹptˈAstɪk",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    44,
+    54,
+    76,
+    123,
+    58,
+    62,
+    156,
+    24,
+    61,
+    62,
+    102,
+    53
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "blɔɹptˈAstɪk",
+   "g2p_alone_token_ids": [
+    44,
+    54,
+    76,
+    123,
+    58,
+    62,
+    156,
+    24,
+    61,
+    62,
+    102,
+    53
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "blɔːptˈe^ɪstɪk",
+   "fallback_phonemes": "blɔːptˈAstɪk",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    44,
+    54,
+    76,
+    158,
+    58,
+    62,
+    156,
+    24,
+    61,
+    62,
+    102,
+    53
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "blɔːptˈAstɪk",
+   "g2p_alone_token_ids": [
+    44,
+    54,
+    76,
+    158,
+    58,
+    62,
+    156,
+    24,
+    61,
+    62,
+    102,
+    53
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "flimflam",
+  "en-us": {
+   "espeak_raw": "flˈɪmflæm",
+   "fallback_phonemes": "flˈɪmflæm",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    48,
+    54,
+    156,
+    102,
+    55,
+    48,
+    54,
+    72,
+    55
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "flˈɪmflˌæm",
+   "g2p_alone_token_ids": [
+    48,
+    54,
+    156,
+    102,
+    55,
+    48,
+    54,
+    157,
+    72,
+    55
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "flˈɪmflam",
+   "fallback_phonemes": "flˈɪmflam",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    48,
+    54,
+    156,
+    102,
+    55,
+    48,
+    54,
+    43,
+    55
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "flˈɪmflam",
+   "g2p_alone_token_ids": [
+    48,
+    54,
+    156,
+    102,
+    55,
+    48,
+    54,
+    43,
+    55
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "gruntled",
+  "en-us": {
+   "espeak_raw": "ɡɹˈʌntə^ld",
+   "fallback_phonemes": "ɡɹˈʌntᵊld",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    92,
+    123,
+    156,
+    138,
+    56,
+    62,
+    42,
+    54,
+    46
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ɡɹˈʌntᵊld",
+   "g2p_alone_token_ids": [
+    92,
+    123,
+    156,
+    138,
+    56,
+    62,
+    42,
+    54,
+    46
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "ɡɹˈʌntə^ld",
+   "fallback_phonemes": "ɡɹˈʌntᵊld",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    92,
+    123,
+    156,
+    138,
+    56,
+    62,
+    42,
+    54,
+    46
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ɡɹˈʌntᵊld",
+   "g2p_alone_token_ids": [
+    92,
+    123,
+    156,
+    138,
+    56,
+    62,
+    42,
+    54,
+    46
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "wibbler",
+  "en-us": {
+   "espeak_raw": "wˈɪblɚ",
+   "fallback_phonemes": "wˈɪbləɹ",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    65,
+    156,
+    102,
+    44,
+    54,
+    83,
+    123
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "wˈɪbləɹ",
+   "g2p_alone_token_ids": [
+    65,
+    156,
+    102,
+    44,
+    54,
+    83,
+    123
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "wˈɪblə",
+   "fallback_phonemes": "wˈɪblə",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    65,
+    156,
+    102,
+    44,
+    54,
+    83
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "wˈɪblə",
+   "g2p_alone_token_ids": [
+    65,
+    156,
+    102,
+    44,
+    54,
+    83
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "quizzaciously",
+  "en-us": {
+   "espeak_raw": "kwɪzˈe^ɪʃəsli",
+   "fallback_phonemes": "kwɪzˈAʃəsli",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    53,
+    65,
+    102,
+    68,
+    156,
+    24,
+    131,
+    83,
+    61,
+    54,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "kwɪzˈAʃəsli",
+   "g2p_alone_token_ids": [
+    53,
+    65,
+    102,
+    68,
+    156,
+    24,
+    131,
+    83,
+    61,
+    54,
+    51
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "kwɪzˈe^ɪʃəsli",
+   "fallback_phonemes": "kwɪzˈAʃəsli",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    53,
+    65,
+    102,
+    68,
+    156,
+    24,
+    131,
+    83,
+    61,
+    54,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "kwɪzˈAʃəsli",
+   "g2p_alone_token_ids": [
+    53,
+    65,
+    102,
+    68,
+    156,
+    24,
+    131,
+    83,
+    61,
+    54,
+    51
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "thingamajig",
+  "en-us": {
+   "espeak_raw": "θˈɪŋɡɐmˌæd^ʒɪɡ",
+   "fallback_phonemes": "θˈɪŋɡəmˌæʤɪɡ",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    119,
+    156,
+    102,
+    112,
+    92,
+    83,
+    55,
+    157,
+    72,
+    82,
+    102,
+    92
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "θˈɪŋəməʤˌɪɡ",
+   "g2p_alone_token_ids": [
+    119,
+    156,
+    102,
+    112,
+    83,
+    55,
+    83,
+    82,
+    157,
+    102,
+    92
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "θˈɪŋɡɐmˌad^ʒɪɡ",
+   "fallback_phonemes": "θˈɪŋɡəmˌaʤɪɡ",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    119,
+    156,
+    102,
+    112,
+    92,
+    83,
+    55,
+    157,
+    43,
+    82,
+    102,
+    92
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "θˈɪŋəmɪʤɪɡ",
+   "g2p_alone_token_ids": [
+    119,
+    156,
+    102,
+    112,
+    83,
+    55,
+    102,
+    82,
+    102,
+    92
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "whatchamacallit",
+  "en-us": {
+   "espeak_raw": "wˈʌtt^ʃɐmˌækɐlˌɪt",
+   "fallback_phonemes": "wˈʌtʧəmˌækəlˌɪt",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    65,
+    156,
+    138,
+    62,
+    133,
+    83,
+    55,
+    157,
+    72,
+    53,
+    83,
+    54,
+    157,
+    102,
+    62
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "wˈʌʧəməkˌɔlɪt",
+   "g2p_alone_token_ids": [
+    65,
+    156,
+    138,
+    133,
+    83,
+    55,
+    83,
+    53,
+    157,
+    76,
+    54,
+    102,
+    62
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "wˈɒtt^ʃɐmˌakɐlˌɪt",
+   "fallback_phonemes": "wˈɒtʧəmˌakəlˌɪt",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    65,
+    156,
+    71,
+    62,
+    133,
+    83,
+    55,
+    157,
+    43,
+    53,
+    83,
+    54,
+    157,
+    102,
+    62
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "wˈɒʧəməkˌɔːlɪt",
+   "g2p_alone_token_ids": [
+    65,
+    156,
+    71,
+    133,
+    83,
+    55,
+    83,
+    53,
+    157,
+    76,
+    158,
+    54,
+    102,
+    62
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "Kubernetes",
+  "en-us": {
+   "espeak_raw": "kˌuːbɚnˈɛɾiːz",
+   "fallback_phonemes": "kˌubəɹnˈɛTiz",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    53,
+    157,
+    63,
+    44,
+    83,
+    123,
+    56,
+    156,
+    86,
+    36,
+    51,
+    68
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "kˌubəɹnˈɛTiz",
+   "g2p_alone_token_ids": [
+    53,
+    157,
+    63,
+    44,
+    83,
+    123,
+    56,
+    156,
+    86,
+    36,
+    51,
+    68
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "kˌuːbənˈɛtiːz",
+   "fallback_phonemes": "kˌuːbənˈɛtiːz",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    53,
+    157,
+    63,
+    158,
+    44,
+    83,
+    56,
+    156,
+    86,
+    62,
+    51,
+    158,
+    68
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "kˌuːbənˈɛtiːz",
+   "g2p_alone_token_ids": [
+    53,
+    157,
+    63,
+    158,
+    44,
+    83,
+    56,
+    156,
+    86,
+    62,
+    51,
+    158,
+    68
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "PostgreSQL",
+  "en-us": {
+   "espeak_raw": "pˈo^ʊstɡɚɹ ˌɛskjˌuːˈɛl",
+   "fallback_phonemes": "pˈOstɡəɹɹ ˌɛskjˌuˈɛl",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    58,
+    156,
+    31,
+    61,
+    62,
+    92,
+    83,
+    123,
+    123,
+    16,
+    157,
+    86,
+    61,
+    53,
+    52,
+    157,
+    63,
+    156,
+    86,
+    54
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "pˈOstɡəɹɹ ˌɛskjˌuˈɛl",
+   "g2p_alone_token_ids": [
+    58,
+    156,
+    31,
+    61,
+    62,
+    92,
+    83,
+    123,
+    123,
+    16,
+    157,
+    86,
+    61,
+    53,
+    52,
+    157,
+    63,
+    156,
+    86,
+    54
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "pˈə^ʊstɡəɹ ˌɛskjˌuːˈɛl",
+   "fallback_phonemes": "pˈQstɡəɹ ˌɛskjˌuːˈɛl",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    58,
+    156,
+    33,
+    61,
+    62,
+    92,
+    83,
+    123,
+    16,
+    157,
+    86,
+    61,
+    53,
+    52,
+    157,
+    63,
+    158,
+    156,
+    86,
+    54
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "pˈQstɡəɹ ˌɛskjˌuːˈɛl",
+   "g2p_alone_token_ids": [
+    58,
+    156,
+    33,
+    61,
+    62,
+    92,
+    83,
+    123,
+    16,
+    157,
+    86,
+    61,
+    53,
+    52,
+    157,
+    63,
+    158,
+    156,
+    86,
+    54
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "nginx",
+  "en-us": {
+   "espeak_raw": "ˈɛnd^ʒɪn ˌɛks",
+   "fallback_phonemes": "ˈɛnʤɪn ˌɛks",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    156,
+    86,
+    56,
+    82,
+    102,
+    56,
+    16,
+    157,
+    86,
+    53,
+    61
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ˈɛnʤɪn ˌɛks",
+   "g2p_alone_token_ids": [
+    156,
+    86,
+    56,
+    82,
+    102,
+    56,
+    16,
+    157,
+    86,
+    53,
+    61
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "ˈɛnd^ʒɪn ˌɛks",
+   "fallback_phonemes": "ˈɛnʤɪn ˌɛks",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    156,
+    86,
+    56,
+    82,
+    102,
+    56,
+    16,
+    157,
+    86,
+    53,
+    61
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ˈɛnʤɪn ˌɛks",
+   "g2p_alone_token_ids": [
+    156,
+    86,
+    56,
+    82,
+    102,
+    56,
+    16,
+    157,
+    86,
+    53,
+    61
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "Docker",
+  "en-us": {
+   "espeak_raw": "dˈɑːkɚ",
+   "fallback_phonemes": "dˈɑkəɹ",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    46,
+    156,
+    69,
+    53,
+    83,
+    123
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "dˈɑkəɹ",
+   "g2p_alone_token_ids": [
+    46,
+    156,
+    69,
+    53,
+    83,
+    123
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "dˈɒkə",
+   "fallback_phonemes": "dˈɒkə",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    46,
+    156,
+    71,
+    53,
+    83
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "dˈɒkə",
+   "g2p_alone_token_ids": [
+    46,
+    156,
+    71,
+    53,
+    83
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "blockchain",
+  "en-us": {
+   "espeak_raw": "blˈɑːkt^ʃe^ɪn",
+   "fallback_phonemes": "blˈɑkʧAn",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    44,
+    54,
+    156,
+    69,
+    53,
+    133,
+    24,
+    56
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "blˈɑkʧˌAn",
+   "g2p_alone_token_ids": [
+    44,
+    54,
+    156,
+    69,
+    53,
+    133,
+    157,
+    24,
+    56
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "blˈɒkt^ʃe^ɪn",
+   "fallback_phonemes": "blˈɒkʧAn",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    44,
+    54,
+    156,
+    71,
+    53,
+    133,
+    24,
+    56
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "blˈɒkʧAn",
+   "g2p_alone_token_ids": [
+    44,
+    54,
+    156,
+    71,
+    53,
+    133,
+    24,
+    56
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "chatbot",
+  "en-us": {
+   "espeak_raw": "t^ʃˈætbɑːt",
+   "fallback_phonemes": "ʧˈætbɑt",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    133,
+    156,
+    72,
+    62,
+    44,
+    69,
+    62
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ʧˈætbˌɑt",
+   "g2p_alone_token_ids": [
+    133,
+    156,
+    72,
+    62,
+    44,
+    157,
+    69,
+    62
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "t^ʃˈatbɒt",
+   "fallback_phonemes": "ʧˈatbɒt",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    133,
+    156,
+    43,
+    62,
+    44,
+    71,
+    62
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ʧˈatbɒt",
+   "g2p_alone_token_ids": [
+    133,
+    156,
+    43,
+    62,
+    44,
+    71,
+    62
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "GitHub",
+  "en-us": {
+   "espeak_raw": "ɡˈɪt hˈʌb",
+   "fallback_phonemes": "ɡˈɪt hˈʌb",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    92,
+    156,
+    102,
+    62,
+    16,
+    50,
+    156,
+    138,
+    44
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ɡˌɪthˈʌb",
+   "g2p_alone_token_ids": [
+    92,
+    157,
+    102,
+    62,
+    50,
+    156,
+    138,
+    44
+   ],
+   "g2p_alone_sources": [
+    "composite"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "ɡˈɪt hˈʌb",
+   "fallback_phonemes": "ɡˈɪt hˈʌb",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    92,
+    156,
+    102,
+    62,
+    16,
+    50,
+    156,
+    138,
+    44
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ɡˌɪthˈʌb",
+   "g2p_alone_token_ids": [
+    92,
+    157,
+    102,
+    62,
+    50,
+    156,
+    138,
+    44
+   ],
+   "g2p_alone_sources": [
+    "composite"
+   ]
+  }
+ },
+ {
+  "word": "OAuth",
+  "en-us": {
+   "espeak_raw": "ˈo^ʊ ˈɔːθ",
+   "fallback_phonemes": "ˈO ˈɔθ",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    156,
+    31,
+    16,
+    156,
+    76,
+    119
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ˈOˌɔθ",
+   "g2p_alone_token_ids": [
+    156,
+    31,
+    157,
+    76,
+    119
+   ],
+   "g2p_alone_sources": [
+    "composite"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "ˈə^ʊ ˈɔːθ",
+   "fallback_phonemes": "ˈQ ˈɔːθ",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    156,
+    33,
+    16,
+    156,
+    76,
+    158,
+    119
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ˈQˌɔːθ",
+   "g2p_alone_token_ids": [
+    156,
+    33,
+    157,
+    76,
+    158,
+    119
+   ],
+   "g2p_alone_sources": [
+    "composite"
+   ]
+  }
+ },
+ {
+  "word": "Siobhan",
+  "en-us": {
+   "espeak_raw": "ʃɪvˈɔːn",
+   "fallback_phonemes": "ʃɪvˈɔn",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    131,
+    102,
+    64,
+    156,
+    76,
+    56
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ʃɪvˈɔn",
+   "g2p_alone_token_ids": [
+    131,
+    102,
+    64,
+    156,
+    76,
+    56
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "ʃɪvˈɔːn",
+   "fallback_phonemes": "ʃɪvˈɔːn",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    131,
+    102,
+    64,
+    156,
+    76,
+    158,
+    56
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ʃɪvˈɔːn",
+   "g2p_alone_token_ids": [
+    131,
+    102,
+    64,
+    156,
+    76,
+    158,
+    56
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "Tchaikovsky",
+  "en-us": {
+   "espeak_raw": "tˈiːt^ʃe^ɪkˈɑːvski",
+   "fallback_phonemes": "tˈiʧAkˈɑvski",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    62,
+    156,
+    51,
+    133,
+    24,
+    53,
+    156,
+    69,
+    64,
+    61,
+    53,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "tˈiʧAkˈɑvski",
+   "g2p_alone_token_ids": [
+    62,
+    156,
+    51,
+    133,
+    24,
+    53,
+    156,
+    69,
+    64,
+    61,
+    53,
+    51
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "tˈiːt^ʃe^ɪkˈɒvski",
+   "fallback_phonemes": "tˈiːʧAkˈɒvski",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    62,
+    156,
+    51,
+    158,
+    133,
+    24,
+    53,
+    156,
+    71,
+    64,
+    61,
+    53,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "tˈiːʧAkˈɒvski",
+   "g2p_alone_token_ids": [
+    62,
+    156,
+    51,
+    158,
+    133,
+    24,
+    53,
+    156,
+    71,
+    64,
+    61,
+    53,
+    51
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "Reykjavik",
+  "en-us": {
+   "espeak_raw": "ɹˈe^ɪkd^ʒɐvˌɪk",
+   "fallback_phonemes": "ɹˈAkʤəvˌɪk",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    123,
+    156,
+    24,
+    53,
+    82,
+    83,
+    64,
+    157,
+    102,
+    53
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ɹˈAkjəvˌɪk",
+   "g2p_alone_token_ids": [
+    123,
+    156,
+    24,
+    53,
+    52,
+    83,
+    64,
+    157,
+    102,
+    53
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "ɹˈe^ɪkd^ʒɐvˌɪk",
+   "fallback_phonemes": "ɹˈAkʤəvˌɪk",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    123,
+    156,
+    24,
+    53,
+    82,
+    83,
+    64,
+    157,
+    102,
+    53
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ɹˈAkjəvɪk",
+   "g2p_alone_token_ids": [
+    123,
+    156,
+    24,
+    53,
+    52,
+    83,
+    64,
+    102,
+    53
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "Kilimanjaro",
+  "en-us": {
+   "espeak_raw": "kˌɪlɪmɐnd^ʒˈæɹo^ʊ",
+   "fallback_phonemes": "kˌɪlɪmənʤˈæɹO",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    53,
+    157,
+    102,
+    54,
+    102,
+    55,
+    83,
+    56,
+    82,
+    156,
+    72,
+    123,
+    31
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "kˌɪlɪmənʤˈæɹO",
+   "g2p_alone_token_ids": [
+    53,
+    157,
+    102,
+    54,
+    102,
+    55,
+    83,
+    56,
+    82,
+    156,
+    72,
+    123,
+    31
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "kˌɪlɪmɐnd^ʒˈaɹə^ʊ",
+   "fallback_phonemes": "kˌɪlɪmənʤˈaɹQ",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    53,
+    157,
+    102,
+    54,
+    102,
+    55,
+    83,
+    56,
+    82,
+    156,
+    43,
+    123,
+    33
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "kˌɪlɪmənʤˈaɹQ",
+   "g2p_alone_token_ids": [
+    53,
+    157,
+    102,
+    54,
+    102,
+    55,
+    83,
+    56,
+    82,
+    156,
+    43,
+    123,
+    33
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "Titicaca",
+  "en-us": {
+   "espeak_raw": "tˌɪɾɪkˈɑːkə",
+   "fallback_phonemes": "tˌɪTɪkˈɑkə",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    62,
+    157,
+    102,
+    36,
+    102,
+    53,
+    156,
+    69,
+    53,
+    83
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "tˌɪTɪkˈɑkə",
+   "g2p_alone_token_ids": [
+    62,
+    157,
+    102,
+    36,
+    102,
+    53,
+    156,
+    69,
+    53,
+    83
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "tˌɪtɪkˈɑːkə",
+   "fallback_phonemes": "tˌɪtɪkˈɑːkə",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    62,
+    157,
+    102,
+    62,
+    102,
+    53,
+    156,
+    69,
+    158,
+    53,
+    83
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "tˌɪtɪkˈɑːkə",
+   "g2p_alone_token_ids": [
+    62,
+    157,
+    102,
+    62,
+    102,
+    53,
+    156,
+    69,
+    158,
+    53,
+    83
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "Ngozi",
+  "en-us": {
+   "espeak_raw": "əŋɡˈo^ʊzi",
+   "fallback_phonemes": "əŋɡˈOzi",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    83,
+    112,
+    92,
+    156,
+    31,
+    68,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "əŋɡˈOzi",
+   "g2p_alone_token_ids": [
+    83,
+    112,
+    92,
+    156,
+    31,
+    68,
+    51
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "əŋɡˈə^ʊzi",
+   "fallback_phonemes": "əŋɡˈQzi",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    83,
+    112,
+    92,
+    156,
+    33,
+    68,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "əŋɡˈQzi",
+   "g2p_alone_token_ids": [
+    83,
+    112,
+    92,
+    156,
+    33,
+    68,
+    51
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "Bjorn",
+  "en-us": {
+   "espeak_raw": "bjˈɔː^ɹn",
+   "fallback_phonemes": "bjˈɔɹn",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    44,
+    52,
+    156,
+    76,
+    123,
+    56
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "bjˈɔɹn",
+   "g2p_alone_token_ids": [
+    44,
+    52,
+    156,
+    76,
+    123,
+    56
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "bjˈɔːn",
+   "fallback_phonemes": "bjˈɔːn",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    44,
+    52,
+    156,
+    76,
+    158,
+    56
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "bjˈɔːn",
+   "g2p_alone_token_ids": [
+    44,
+    52,
+    156,
+    76,
+    158,
+    56
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "Xavier",
+  "en-us": {
+   "espeak_raw": "zˈe^ɪviɚ",
+   "fallback_phonemes": "zˈAviəɹ",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    68,
+    156,
+    24,
+    64,
+    51,
+    83,
+    123
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "zˈAviəɹ",
+   "g2p_alone_token_ids": [
+    68,
+    156,
+    24,
+    64,
+    51,
+    83,
+    123
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "zˈe^ɪviə",
+   "fallback_phonemes": "zˈAvɪə",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    68,
+    156,
+    24,
+    64,
+    102,
+    83
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "zˈAvɪə",
+   "g2p_alone_token_ids": [
+    68,
+    156,
+    24,
+    64,
+    102,
+    83
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "Worcestershire",
+  "en-us": {
+   "espeak_raw": "wˈʊstɚʃɚ",
+   "fallback_phonemes": "wˈʊstəɹʃəɹ",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    65,
+    156,
+    135,
+    61,
+    62,
+    83,
+    123,
+    131,
+    83,
+    123
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "wˈʊstəɹʃˌɪɹ",
+   "g2p_alone_token_ids": [
+    65,
+    156,
+    135,
+    61,
+    62,
+    83,
+    123,
+    131,
+    157,
+    102,
+    123
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "wˈʊstəʃə",
+   "fallback_phonemes": "wˈʊstəʃə",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    65,
+    156,
+    135,
+    61,
+    62,
+    83,
+    131,
+    83
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "wˈʊstəʃɪə",
+   "g2p_alone_token_ids": [
+    65,
+    156,
+    135,
+    61,
+    62,
+    83,
+    131,
+    102,
+    83
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "Leicester",
+  "en-us": {
+   "espeak_raw": "lˈɛstɚ",
+   "fallback_phonemes": "lˈɛstəɹ",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    54,
+    156,
+    86,
+    61,
+    62,
+    83,
+    123
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "lˈɛstəɹ",
+   "g2p_alone_token_ids": [
+    54,
+    156,
+    86,
+    61,
+    62,
+    83,
+    123
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "lˈɛstə",
+   "fallback_phonemes": "lˈɛstə",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    54,
+    156,
+    86,
+    61,
+    62,
+    83
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "lˈɛstə",
+   "g2p_alone_token_ids": [
+    54,
+    156,
+    86,
+    61,
+    62,
+    83
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "Dvorak",
+  "en-us": {
+   "espeak_raw": "dəvˈɔː^ɹʒæk",
+   "fallback_phonemes": "dəvˈɔɹʒæk",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    46,
+    83,
+    64,
+    156,
+    76,
+    123,
+    147,
+    72,
+    53
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "dəvˈɔɹʒæk",
+   "g2p_alone_token_ids": [
+    46,
+    83,
+    64,
+    156,
+    76,
+    123,
+    147,
+    72,
+    53
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "dəvˈɔːʒak",
+   "fallback_phonemes": "dəvˈɔːʒak",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    46,
+    83,
+    64,
+    156,
+    76,
+    158,
+    147,
+    43,
+    53
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "dəvˈɔːʒak",
+   "g2p_alone_token_ids": [
+    46,
+    83,
+    64,
+    156,
+    76,
+    158,
+    147,
+    43,
+    53
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "Rachmaninoff",
+  "en-us": {
+   "espeak_raw": "ɹˈæt^ʃmɐnˌɪnɔf",
+   "fallback_phonemes": "ɹˈæʧmənˌɪnɔf",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    123,
+    156,
+    72,
+    133,
+    55,
+    83,
+    56,
+    157,
+    102,
+    56,
+    76,
+    48
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ɹˈæʧmənˌɪnɔf",
+   "g2p_alone_token_ids": [
+    123,
+    156,
+    72,
+    133,
+    55,
+    83,
+    56,
+    157,
+    102,
+    56,
+    76,
+    48
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "ɹˈat^ʃmɐnˌɪnɒf",
+   "fallback_phonemes": "ɹˈaʧmənˌɪnɒf",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    123,
+    156,
+    43,
+    133,
+    55,
+    83,
+    56,
+    157,
+    102,
+    56,
+    71,
+    48
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ɹˈaʧmənˌɪnɒf",
+   "g2p_alone_token_ids": [
+    123,
+    156,
+    43,
+    133,
+    55,
+    83,
+    56,
+    157,
+    102,
+    56,
+    71,
+    48
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "Gonzalez",
+  "en-us": {
+   "espeak_raw": "ɡənzˈɑːlɛz",
+   "fallback_phonemes": "ɡənzˈɑlɛz",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    92,
+    83,
+    56,
+    68,
+    156,
+    69,
+    54,
+    86,
+    68
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ɡənzˈɑlɛz",
+   "g2p_alone_token_ids": [
+    92,
+    83,
+    56,
+    68,
+    156,
+    69,
+    54,
+    86,
+    68
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "ɡənzˈɑːlɛz",
+   "fallback_phonemes": "ɡənzˈɑːlɛz",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    92,
+    83,
+    56,
+    68,
+    156,
+    69,
+    158,
+    54,
+    86,
+    68
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ɡənzˈɑːlɛz",
+   "g2p_alone_token_ids": [
+    92,
+    83,
+    56,
+    68,
+    156,
+    69,
+    158,
+    54,
+    86,
+    68
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "O'Reilly",
+  "en-us": {
+   "espeak_raw": "o^ʊɹˈa^ɪli",
+   "fallback_phonemes": "OɹˈIli",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    31,
+    123,
+    156,
+    25,
+    54,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "OɹˈIli",
+   "g2p_alone_token_ids": [
+    31,
+    123,
+    156,
+    25,
+    54,
+    51
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "ə^ʊɹˈa^ɪli",
+   "fallback_phonemes": "QɹˈIli",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    33,
+    123,
+    156,
+    25,
+    54,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "QɹˈIli",
+   "g2p_alone_token_ids": [
+    33,
+    123,
+    156,
+    25,
+    54,
+    51
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "Montgomery",
+  "en-us": {
+   "espeak_raw": "mɑːntɡˈɑːmɚɹi",
+   "fallback_phonemes": "mɑntɡˈɑməɹɹi",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    55,
+    69,
+    56,
+    62,
+    92,
+    156,
+    69,
+    55,
+    83,
+    123,
+    123,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "məntɡˈʌməɹi",
+   "g2p_alone_token_ids": [
+    55,
+    83,
+    56,
+    62,
+    92,
+    156,
+    138,
+    55,
+    83,
+    123,
+    51
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "mɒntɡˈɒməɹi",
+   "fallback_phonemes": "mɒntɡˈɒməɹi",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    55,
+    71,
+    56,
+    62,
+    92,
+    156,
+    71,
+    55,
+    83,
+    123,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "mᵊntɡˈʌməɹi",
+   "g2p_alone_token_ids": [
+    55,
+    42,
+    56,
+    62,
+    92,
+    156,
+    138,
+    55,
+    83,
+    123,
+    51
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "Kokoro",
+  "en-us": {
+   "espeak_raw": "kəkˈɔːɹo^ʊ",
+   "fallback_phonemes": "kəkˈɔɹO",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    53,
+    83,
+    53,
+    156,
+    76,
+    123,
+    31
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "kəkˈɔɹO",
+   "g2p_alone_token_ids": [
+    53,
+    83,
+    53,
+    156,
+    76,
+    123,
+    31
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "kəkˈɔːɹə^ʊ",
+   "fallback_phonemes": "kəkˈɔːɹQ",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    53,
+    83,
+    53,
+    156,
+    76,
+    158,
+    123,
+    33
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "kəkˈɔːɹQ",
+   "g2p_alone_token_ids": [
+    53,
+    83,
+    53,
+    156,
+    76,
+    158,
+    123,
+    33
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "abstruse",
+  "en-us": {
+   "espeak_raw": "ɐbstɹˈuːs",
+   "fallback_phonemes": "əbstɹˈus",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    83,
+    44,
+    61,
+    62,
+    123,
+    156,
+    63,
+    61
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "əbstɹˈus",
+   "g2p_alone_token_ids": [
+    83,
+    44,
+    61,
+    62,
+    123,
+    156,
+    63,
+    61
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "ɐbstɹˈuːs",
+   "fallback_phonemes": "əbstɹˈuːs",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    83,
+    44,
+    61,
+    62,
+    123,
+    156,
+    63,
+    158,
+    61
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "əbstɹˈuːs",
+   "g2p_alone_token_ids": [
+    83,
+    44,
+    61,
+    62,
+    123,
+    156,
+    63,
+    158,
+    61
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "palimpsest",
+  "en-us": {
+   "espeak_raw": "pˈælɪmpsɪst",
+   "fallback_phonemes": "pˈælɪmpsɪst",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    58,
+    156,
+    72,
+    54,
+    102,
+    55,
+    58,
+    61,
+    102,
+    61,
+    62
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "pˈæləmpsˌɛst",
+   "g2p_alone_token_ids": [
+    58,
+    156,
+    72,
+    54,
+    83,
+    55,
+    58,
+    61,
+    157,
+    86,
+    61,
+    62
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "pˈalɪmpsɪst",
+   "fallback_phonemes": "pˈalɪmpsɪst",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    58,
+    156,
+    43,
+    54,
+    102,
+    55,
+    58,
+    61,
+    102,
+    61,
+    62
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "pˈalɪmpsɛst",
+   "g2p_alone_token_ids": [
+    58,
+    156,
+    43,
+    54,
+    102,
+    55,
+    58,
+    61,
+    86,
+    61,
+    62
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "syzygy",
+  "en-us": {
+   "espeak_raw": "sˈɪzɪd^ʒi",
+   "fallback_phonemes": "sˈɪzɪʤi",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    61,
+    156,
+    102,
+    68,
+    102,
+    82,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "sˈɪzəʤi",
+   "g2p_alone_token_ids": [
+    61,
+    156,
+    102,
+    68,
+    83,
+    82,
+    51
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "sˈɪzɪd^ʒi",
+   "fallback_phonemes": "sˈɪzɪʤi",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    61,
+    156,
+    102,
+    68,
+    102,
+    82,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "sˈɪzɪʤi",
+   "g2p_alone_token_ids": [
+    61,
+    156,
+    102,
+    68,
+    102,
+    82,
+    51
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "bamboozled",
+  "en-us": {
+   "espeak_raw": "bæmbˈuːzə^ld",
+   "fallback_phonemes": "bæmbˈuzᵊld",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    44,
+    72,
+    55,
+    44,
+    156,
+    63,
+    68,
+    42,
+    54,
+    46
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "bæmbˈuzᵊld",
+   "g2p_alone_token_ids": [
+    44,
+    72,
+    55,
+    44,
+    156,
+    63,
+    68,
+    42,
+    54,
+    46
+   ],
+   "g2p_alone_sources": [
+    "silver"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "bambˈuːzə^ld",
+   "fallback_phonemes": "bambˈuːzᵊld",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    44,
+    43,
+    55,
+    44,
+    156,
+    63,
+    158,
+    68,
+    42,
+    54,
+    46
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "bambˈuːzᵊld",
+   "g2p_alone_token_ids": [
+    44,
+    43,
+    55,
+    44,
+    156,
+    63,
+    158,
+    68,
+    42,
+    54,
+    46
+   ],
+   "g2p_alone_sources": [
+    "silver"
+   ]
+  }
+ },
+ {
+  "word": "gamboled",
+  "en-us": {
+   "espeak_raw": "ɡˈæmbo^ʊld",
+   "fallback_phonemes": "ɡˈæmbOld",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    92,
+    156,
+    72,
+    55,
+    44,
+    31,
+    54,
+    46
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ɡˈæmbəld",
+   "g2p_alone_token_ids": [
+    92,
+    156,
+    72,
+    55,
+    44,
+    83,
+    54,
+    46
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "ɡˈambə^ʊld",
+   "fallback_phonemes": "ɡˈambQld",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    92,
+    156,
+    43,
+    55,
+    44,
+    33,
+    54,
+    46
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ɡˈambᵊld",
+   "g2p_alone_token_ids": [
+    92,
+    156,
+    43,
+    55,
+    44,
+    42,
+    54,
+    46
+   ],
+   "g2p_alone_sources": [
+    "stem_gold"
+   ]
+  }
+ },
+ {
+  "word": "heterological",
+  "en-us": {
+   "espeak_raw": "hˌɛɾɚɹəlˈɑːd^ʒɪkə^l",
+   "fallback_phonemes": "hˌɛTəɹɹəlˈɑʤɪkᵊl",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    50,
+    157,
+    86,
+    36,
+    83,
+    123,
+    123,
+    83,
+    54,
+    156,
+    69,
+    82,
+    102,
+    53,
+    42,
+    54
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "hˌɛTəɹɹəlˈɑʤɪkᵊl",
+   "g2p_alone_token_ids": [
+    50,
+    157,
+    86,
+    36,
+    83,
+    123,
+    123,
+    83,
+    54,
+    156,
+    69,
+    82,
+    102,
+    53,
+    42,
+    54
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "hˌɛtɹəlˈɒd^ʒɪkə^l",
+   "fallback_phonemes": "hˌɛtɹəlˈɒʤɪkᵊl",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    50,
+    157,
+    86,
+    62,
+    123,
+    83,
+    54,
+    156,
+    71,
+    82,
+    102,
+    53,
+    42,
+    54
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "hˌɛtɹəlˈɒʤɪkᵊl",
+   "g2p_alone_token_ids": [
+    50,
+    157,
+    86,
+    62,
+    123,
+    83,
+    54,
+    156,
+    71,
+    82,
+    102,
+    53,
+    42,
+    54
+   ],
+   "g2p_alone_sources": [
+    "silver"
+   ]
+  }
+ },
+ {
+  "word": "zigzagging",
+  "en-us": {
+   "espeak_raw": "zˈɪɡzæɡɪŋ",
+   "fallback_phonemes": "zˈɪɡzæɡɪŋ",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    68,
+    156,
+    102,
+    92,
+    68,
+    72,
+    92,
+    102,
+    112
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "zˈɪɡzˌæɡɪŋ",
+   "g2p_alone_token_ids": [
+    68,
+    156,
+    102,
+    92,
+    68,
+    157,
+    72,
+    92,
+    102,
+    112
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "zˈɪɡzaɡɪŋ",
+   "fallback_phonemes": "zˈɪɡzaɡɪŋ",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    68,
+    156,
+    102,
+    92,
+    68,
+    43,
+    92,
+    102,
+    112
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "zˈɪɡzaɡɪŋ",
+   "g2p_alone_token_ids": [
+    68,
+    156,
+    102,
+    92,
+    68,
+    43,
+    92,
+    102,
+    112
+   ],
+   "g2p_alone_sources": [
+    "silver"
+   ]
+  }
+ },
+ {
+  "word": "smorgasbord",
+  "en-us": {
+   "espeak_raw": "smˈɔː^ɹɡɐsbˌɔː^ɹd",
+   "fallback_phonemes": "smˈɔɹɡəsbˌɔɹd",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    61,
+    55,
+    156,
+    76,
+    123,
+    92,
+    83,
+    61,
+    44,
+    157,
+    76,
+    123,
+    46
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "smˈɔɹɡəsbˌɔɹd",
+   "g2p_alone_token_ids": [
+    61,
+    55,
+    156,
+    76,
+    123,
+    92,
+    83,
+    61,
+    44,
+    157,
+    76,
+    123,
+    46
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "smˈɔːɡɐsbˌɔːd",
+   "fallback_phonemes": "smˈɔːɡəsbˌɔːd",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    61,
+    55,
+    156,
+    76,
+    158,
+    92,
+    83,
+    61,
+    44,
+    157,
+    76,
+    158,
+    46
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "smˈɔːɡəsbɔːd",
+   "g2p_alone_token_ids": [
+    61,
+    55,
+    156,
+    76,
+    158,
+    92,
+    83,
+    61,
+    44,
+    76,
+    158,
+    46
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "unpronounceable",
+  "en-us": {
+   "espeak_raw": "ʌnpɹənˈa^ʊnsəbə^l",
+   "fallback_phonemes": "ʌnpɹənˈWnsəbᵊl",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    138,
+    56,
+    58,
+    123,
+    83,
+    56,
+    156,
+    39,
+    56,
+    61,
+    83,
+    44,
+    42,
+    54
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ˌʌnpɹənˈWnsəbᵊl",
+   "g2p_alone_token_ids": [
+    157,
+    138,
+    56,
+    58,
+    123,
+    83,
+    56,
+    156,
+    39,
+    56,
+    61,
+    83,
+    44,
+    42,
+    54
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "ʌnpɹənˈa^ʊnsəbə^l",
+   "fallback_phonemes": "ʌnpɹənˈWnsəbᵊl",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    138,
+    56,
+    58,
+    123,
+    83,
+    56,
+    156,
+    39,
+    56,
+    61,
+    83,
+    44,
+    42,
+    54
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "ʌnpɹənˈWnsəbᵊl",
+   "g2p_alone_token_ids": [
+    138,
+    56,
+    58,
+    123,
+    83,
+    56,
+    156,
+    39,
+    56,
+    61,
+    83,
+    44,
+    42,
+    54
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "preposterously",
+  "en-us": {
+   "espeak_raw": "pɹɪpˈɔstɚɹəsli",
+   "fallback_phonemes": "pɹɪpˈɔstəɹɹəsli",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    58,
+    123,
+    102,
+    58,
+    156,
+    76,
+    61,
+    62,
+    83,
+    123,
+    123,
+    83,
+    61,
+    54,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "pɹəpˈɑstəɹəsli",
+   "g2p_alone_token_ids": [
+    58,
+    123,
+    83,
+    58,
+    156,
+    69,
+    61,
+    62,
+    83,
+    123,
+    83,
+    61,
+    54,
+    51
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "pɹɪpˈɒstəɹəsli",
+   "fallback_phonemes": "pɹɪpˈɒstəɹəsli",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    58,
+    123,
+    102,
+    58,
+    156,
+    71,
+    61,
+    62,
+    83,
+    123,
+    83,
+    61,
+    54,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "pɹɪpˈɒstəɹəsli",
+   "g2p_alone_token_ids": [
+    58,
+    123,
+    102,
+    58,
+    156,
+    71,
+    61,
+    62,
+    83,
+    123,
+    83,
+    61,
+    54,
+    51
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "xylophonist",
+  "en-us": {
+   "espeak_raw": "za^ɪlˈɑːfənˌɪst",
+   "fallback_phonemes": "zIlˈɑfənˌɪst",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    68,
+    25,
+    54,
+    156,
+    69,
+    48,
+    83,
+    56,
+    157,
+    102,
+    61,
+    62
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "zIlˈɑfənˌɪst",
+   "g2p_alone_token_ids": [
+    68,
+    25,
+    54,
+    156,
+    69,
+    48,
+    83,
+    56,
+    157,
+    102,
+    61,
+    62
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "za^ɪlˈɒfənˌɪst",
+   "fallback_phonemes": "zIlˈɒfənˌɪst",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    68,
+    25,
+    54,
+    156,
+    71,
+    48,
+    83,
+    56,
+    157,
+    102,
+    61,
+    62
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "zIlˈɒfənˌɪst",
+   "g2p_alone_token_ids": [
+    68,
+    25,
+    54,
+    156,
+    71,
+    48,
+    83,
+    56,
+    157,
+    102,
+    61,
+    62
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ },
+ {
+  "word": "quokka",
+  "en-us": {
+   "espeak_raw": "kwˈɑːkə",
+   "fallback_phonemes": "kwˈɑkə",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    53,
+    65,
+    156,
+    69,
+    53,
+    83
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "kwˈɑkə",
+   "g2p_alone_token_ids": [
+    53,
+    65,
+    156,
+    69,
+    53,
+    83
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "kwˈɒkə",
+   "fallback_phonemes": "kwˈɒkə",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    53,
+    65,
+    156,
+    71,
+    53,
+    83
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "kwˈɒkə",
+   "g2p_alone_token_ids": [
+    53,
+    65,
+    156,
+    71,
+    53,
+    83
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "Qwerty",
+  "en-us": {
+   "espeak_raw": "kjˈuːwˈɜːɾi",
+   "fallback_phonemes": "kjˈuwˈɜɹTi",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    53,
+    52,
+    156,
+    63,
+    65,
+    156,
+    87,
+    123,
+    36,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "kwˈɜɹTi",
+   "g2p_alone_token_ids": [
+    53,
+    65,
+    156,
+    87,
+    123,
+    36,
+    51
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "kjˈuːwˈɜːti",
+   "fallback_phonemes": "kjˈuːwˈɜːti",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    53,
+    52,
+    156,
+    63,
+    158,
+    65,
+    156,
+    87,
+    158,
+    62,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "kwˈɜːti",
+   "g2p_alone_token_ids": [
+    53,
+    65,
+    156,
+    87,
+    158,
+    62,
+    51
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "mmm-hmm",
+  "en-us": {
+   "espeak_raw": "ˌɛmˌɛmˈɛmhəm",
+   "fallback_phonemes": "ˌɛmˌɛmˈɛmhəm",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    157,
+    86,
+    55,
+    157,
+    86,
+    55,
+    156,
+    86,
+    55,
+    50,
+    83,
+    55
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "mmhmm",
+   "g2p_alone_token_ids": [
+    55,
+    55,
+    50,
+    55,
+    55
+   ],
+   "g2p_alone_sources": [
+    "composite"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "ˌɛmˌɛmˈɛmhəm",
+   "fallback_phonemes": "ˌɛmˌɛmˈɛmhəm",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    157,
+    86,
+    55,
+    157,
+    86,
+    55,
+    156,
+    86,
+    55,
+    50,
+    83,
+    55
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "mmhmm",
+   "g2p_alone_token_ids": [
+    55,
+    55,
+    50,
+    55,
+    55
+   ],
+   "g2p_alone_sources": [
+    "composite"
+   ]
+  }
+ },
+ {
+  "word": "Thwaite",
+  "en-us": {
+   "espeak_raw": "θwˈe^ɪt",
+   "fallback_phonemes": "θwˈAt",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    119,
+    65,
+    156,
+    24,
+    62
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "θwˈAt",
+   "g2p_alone_token_ids": [
+    119,
+    65,
+    156,
+    24,
+    62
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "θwˈe^ɪt",
+   "fallback_phonemes": "θwˈAt",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    119,
+    65,
+    156,
+    24,
+    62
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "θwˈAt",
+   "g2p_alone_token_ids": [
+    119,
+    65,
+    156,
+    24,
+    62
+   ],
+   "g2p_alone_sources": [
+    "gold"
+   ]
+  }
+ },
+ {
+  "word": "Cholmondeley",
+  "en-us": {
+   "espeak_raw": "kˈo^ʊməndˌɛli",
+   "fallback_phonemes": "kˈOməndˌɛli",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    53,
+    156,
+    31,
+    55,
+    83,
+    56,
+    46,
+    157,
+    86,
+    54,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "kˈOməndˌɛli",
+   "g2p_alone_token_ids": [
+    53,
+    156,
+    31,
+    55,
+    83,
+    56,
+    46,
+    157,
+    86,
+    54,
+    51
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  },
+  "en-gb": {
+   "espeak_raw": "kˈə^ʊməndˌɛli",
+   "fallback_phonemes": "kˈQməndˌɛli",
+   "fallback_rating": 2,
+   "fallback_token_ids": [
+    53,
+    156,
+    33,
+    55,
+    83,
+    56,
+    46,
+    157,
+    86,
+    54,
+    51
+   ],
+   "fallback_dropped_chars": [],
+   "g2p_alone_phonemes": "kˈQməndˌɛli",
+   "g2p_alone_token_ids": [
+    53,
+    156,
+    33,
+    55,
+    83,
+    56,
+    46,
+    157,
+    86,
+    54,
+    51
+   ],
+   "g2p_alone_sources": [
+    "espeak"
+   ]
+  }
+ }
+]

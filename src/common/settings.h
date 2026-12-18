@@ -1,0 +1,42 @@
+#pragma once
+#include <windows.h>
+#include <optional>
+#include <string>
+#include "voice_catalogue.h"   // kDefaultVoiceId
+
+namespace kokoro_sapi {
+
+constexpr wchar_t kUserSettingsKey[] = L"Software\\Kokoro TTS\\SAPI";
+constexpr wchar_t kTokenKey[] = L"SOFTWARE\\Microsoft\\Speech\\Voices\\Tokens\\KokoroTTS";
+
+struct UserSettings {
+    std::wstring active_voice;          // a catalogue voice id ("af_heart"); empty = the token's DefaultVoice
+    int speed = 0;                      // -20..20, steps of 0.1x (rate_map.h speed_factor)
+    int sentence_pause_ms = 200;
+    bool debug = false;
+    int volume_boost = 100;             // percent, 0..200: multiplies the engine's gain (spec 3.4a)
+    // Threads: 0 = automatic, else 1..64; hidden, read by the voice host when it starts (spec 3.4b). A value the
+    // product never writes: save_user_settings leaves it as the user stored it.
+    int threads = 0;
+    bool quick_start = true;   // QuickStart: 0 turns the early cut of a Speak's first piece off; hidden (spec 3.4b),
+                               // never written by save_user_settings either
+    bool operator==(const UserSettings&) const = default;
+};
+
+// Never fails: a missing key or value yields the defaults above. Out-of-range values are clamped
+// (speed to -20..20, sentence_pause_ms to 0..5000, volume_boost to 0..200, threads to 0 when over 64).
+UserSettings load_user_settings(const wchar_t* subkey = kUserSettingsKey, HKEY root = HKEY_CURRENT_USER);
+bool save_user_settings(const UserSettings& s, const wchar_t* subkey = kUserSettingsKey, HKEY root = HKEY_CURRENT_USER);
+bool delete_user_settings(const wchar_t* subkey, HKEY root = HKEY_CURRENT_USER);
+
+// Values the installer writes into the voice token (64-bit view). The engine reads them through the
+// SAPI token object instead; the settings program and tests read them here. The model and the voice catalogue are in
+// model_dir_of(install_dir).
+struct MachineSettings { std::wstring install_dir, default_voice; };
+std::optional<MachineSettings> load_machine_settings(HKEY root = HKEY_LOCAL_MACHINE, const wchar_t* token_subkey = kTokenKey);
+
+// HKCU\Software\Microsoft\Speech\Voices\DefaultTokenId (not WOW64-redirected, one write serves both).
+bool default_voice_is_kokoro();
+bool set_default_voice_to_kokoro(bool enable);   // enable=false restores nothing: it deletes the value only if it points at KokoroTTS
+
+} // namespace kokoro_sapi

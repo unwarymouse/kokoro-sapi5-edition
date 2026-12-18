@@ -1,0 +1,329 @@
+#include "speak_plan.h"
+#include <algorithm>
+#include <cwchar>
+#include <cwctype>
+#include <string_view>
+#include <utility>
+#include "text_split.h"
+
+namespace kokoro_sapi {
+
+namespace {
+// <spell>: every character but whitespace, joined with ", " so the voice says each one on its own. A surrogate
+// pair stays one character.
+std::wstring spelled(const std::wstring& text) {
+    std::wstring out;
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (std::iswspace(text[i])) continue;
+        if (!out.empty()) out += L", ";
+        out += text[i];
+        if (is_high_surrogate(text[i]) && i + 1 < text.size() && is_low_surrogate(text[i + 1])) out += text[++i];
+    }
+    return out;
+}
+} // namespace
+
+std::vector<PlanItem> plan_fragments(const SPVTEXTFRAG* frags) {
+    std::vector<PlanItem> plan;
+    for (const SPVTEXTFRAG* f = frags; f; f = f->pNext) {
+        PlanItem item;
+        if (f->pTextStart && f->ulTextLen) item.text.assign(f->pTextStart, f->ulTextLen);   // not NUL-terminated
+        const SPVACTIONS action = f->State.eAction;
+        if (action == SPVA_Speak || action == SPVA_Pronounce || action == SPVA_Section || action == SPVA_SpellOut) {
+            // Pronounce: its SAPI phoneme ids are ignored, the enclosed text is spoken.
+            if (action == SPVA_SpellOut) {
+                item.text = spelled(item.text);
+                item.spell_out = true;
+            }
+            if (item.text.empty()) continue;
+            item.kind = PlanItem::Kind::Text;
+            item.src_offset = f->ulTextSrcOffset;
+            item.src_length = f->ulTextLen;
+            item.rate_adj = static_cast<int>(f->State.RateAdj);
+            item.volume = std::min<ULONG>(f->State.Volume, 100);
+        } else if (action == SPVA_Silence) {
+            item.kind = PlanItem::Kind::Silence;
+            item.text.clear();
+            item.silence_ms = f->State.SilenceMSecs;
+        } else if (action == SPVA_Bookmark) {
+            item.kind = PlanItem::Kind::Bookmark;   // the fragment text is the bookmark's name
+        } else {
+            continue;   // SPVA_ParseUnknownTag holds a raw tag: never spoken
+        }
+        plan.push_back(std::move(item));
+    }
+    return plan;
+}
+
+bool plan_has_speech(const std::vector<PlanItem>& plan) {
+    return std::any_of(plan.begin(), plan.end(), [](const PlanItem& item) {
+        if (item.kind == PlanItem::Kind::Silence) return true;
+        return item.kind == PlanItem::Kind::Text &&
+               std::any_of(item.text.begin(), item.text.end(), [](wchar_t c) { return !std::iswspace(c); });
+    });
+}
+
+namespace {
+
+// SAPI drops the whitespace that follows a tag (measured: "<spell>ab<bookmark mark="1"/>  cd  </spell>" gives the
+// fragments "ab" and "cd  "), so two fragments that meet without whitespace may have had some between them: a space
+// goes there, unless the second one starts with punctuation that belongs to the word in front of it.
+bool needs_space(const std::wstring& run, const std::wstring& next) {
+    if (run.empty() || next.empty() || is_text_space(run.back()) || is_text_space(next.front())) return false;
+    const wchar_t c = next.front();
+    return c == 0 || !std::wcschr(L",.;:!?)]}…、。，！？", c);
+}
+
+// Whether a run's last piece, followed by the rest of the run (whitespace only), ends a sentence the way
+// split_sentences sees it (a terminator or a line break): with more text after it, the split still ends it there.
+// next: the start of the text that follows the run, when it is known; an abbreviation that ends a sentence only
+// before a capital ("a.m.", "etc.") is judged by it as the unbroken text would be. Unknown (empty): a lower-case word.
+bool ends_sentence(std::wstring_view tail, std::wstring_view next) {
+    while (!next.empty() && is_text_space(next.front())) next.remove_prefix(1);
+    std::wstring probe(tail);
+    probe += L' ';
+    if (next.empty()) probe += L'x';
+    else probe += next.substr(0, 8);
+    return split_sentences(probe, 0).size() > 1;
+}
+
+class StepBuilder {
+public:
+    StepBuilder(size_t max_weight, size_t early_over, size_t early_min_side)
+        : max_weight_(max_weight), early_over_(early_over), early_min_side_(early_min_side) {}
+    void add(const PlanItem& item);
+    std::vector<SpeakStep> finish();
+private:
+    struct Segment { size_t run_offset; size_t length; ULONG src_offset; ULONG src_length; };   // one Text item of the run
+    struct Mark { std::wstring name; size_t run_offset; };
+    void flush(bool more_follows, std::wstring_view following = {});
+    void push(SpeakStep step);
+    size_t max_weight_;
+    size_t early_over_;       // 0: no early cut
+    size_t early_min_side_;
+    std::vector<SpeakStep> steps_;
+    std::vector<std::wstring> waiting_;   // bookmarks of runs without pieces: the next step takes them
+    // the open run
+    bool has_text_ = false;
+    int rate_adj_ = 0;
+    ULONG volume_ = 100;
+    std::wstring text_;
+    std::vector<Segment> segments_;
+    std::vector<Mark> marks_;
+};
+
+void StepBuilder::add(const PlanItem& item) {
+    if (item.kind == PlanItem::Kind::Bookmark) {
+        marks_.push_back({item.text, text_.size()});
+        return;
+    }
+    if (item.kind == PlanItem::Kind::Silence) {
+        flush(true);
+        SpeakStep step;
+        step.kind = SpeakStep::Kind::Silence;
+        step.silence_ms = item.silence_ms;
+        push(std::move(step));
+        return;
+    }
+    if (item.spell_out) {
+        flush(true, item.text);
+        SpeakStep step;
+        step.text = item.text;
+        step.src_offset = item.src_offset;   // its events cover the whole fragment
+        step.src_length = item.src_length;
+        step.rate_adj = item.rate_adj;
+        step.volume = item.volume;
+        step.spell_out = true;
+        step.sentence_end = false;   // no pause after it: the text after it carries its own sentence end
+        step.sources.push_back({0, item.src_offset, item.src_length});
+        push(std::move(step));
+        return;
+    }
+    if (has_text_ && (item.rate_adj != rate_adj_ || item.volume != volume_)) flush(true, item.text);
+    if (!has_text_) {
+        has_text_ = true;
+        rate_adj_ = item.rate_adj;
+        volume_ = item.volume;
+    }
+    if (needs_space(text_, item.text)) text_ += L' ';
+    segments_.push_back({text_.size(), item.text.size(), item.src_offset, item.src_length});
+    text_ += item.text;
+}
+
+// Ends the open run: its pieces, then its bookmarks. more_follows: something may come after it; following: the
+// start of the text that comes after it, when known.
+void StepBuilder::flush(bool more_follows, std::wstring_view following) {
+    std::vector<TextSpan> spans = split_sentences(text_, max_weight_);
+    // The early cut (spec 3.4b C): only the Speak's first piece, the one the listener waits for.
+    const bool no_piece_yet = std::none_of(steps_.begin(), steps_.end(),
+                                           [](const SpeakStep& s) { return s.kind == SpeakStep::Kind::Piece; });
+    if (early_over_ > 0 && !spans.empty() && no_piece_yet) {
+        const TextSpan first = spans.front();
+        const std::wstring_view piece = std::wstring_view(text_).substr(first.offset, first.length);
+        if (const size_t cut = early_cut(piece, early_over_, early_min_side_)) {
+            size_t next = cut;
+            while (next < piece.size() && is_text_space(piece[next])) ++next;
+            spans.front() = {first.offset, cut, false};
+            spans.insert(spans.begin() + 1, {first.offset + next, first.length - next, first.sentence_end});
+        }
+    }
+    if (more_follows && !spans.empty() && !ends_sentence(std::wstring_view(text_).substr(spans.back().offset), following))
+        spans.back().sentence_end = false;
+    const size_t first = steps_.size();
+    size_t seg = 0;   // spans and segments_ both rise: each span starts its search where the last one left off
+    for (const TextSpan& span : spans) {
+        SpeakStep step;
+        step.text = text_.substr(span.offset, span.length);
+        step.rate_adj = rate_adj_;
+        step.volume = volume_;
+        step.sentence_end = span.sentence_end;
+        const size_t end = span.offset + span.length;
+        while (seg < segments_.size() && segments_[seg].run_offset + segments_[seg].length <= span.offset) ++seg;
+        for (size_t k = seg; k < segments_.size() && segments_[k].run_offset < end; ++k) {   // the fragments this piece draws on
+            const Segment& g = segments_[k];
+            if (g.run_offset + g.length <= span.offset) continue;
+            const size_t from = std::max(g.run_offset, span.offset);
+            const ULONG skipped = static_cast<ULONG>(std::min<size_t>(from - g.run_offset, g.src_length));
+            step.sources.push_back({from - span.offset, g.src_offset + skipped, g.src_length - skipped});
+        }
+        const SourceRange range = source_range(step, 0, step.text.size());
+        step.src_offset = range.offset;
+        step.src_length = range.length;
+        push(std::move(step));
+    }
+    size_t i = 0;
+    size_t last_offset = 0;
+    for (Mark& m : marks_) {
+        if (spans.empty()) {
+            waiting_.push_back(std::move(m.name));
+            continue;
+        }
+        if (m.run_offset < last_offset) i = 0;   // marks come in text order, so the span search goes on from the last one
+        last_offset = m.run_offset;
+        while (i < spans.size() && m.run_offset > spans[i].offset + spans[i].length) ++i;
+        if (i == spans.size()) {
+            SpeakStep& last = steps_[first + spans.size() - 1];
+            last.bookmarks.push_back({std::move(m.name), last.text.size()});
+        } else {
+            const size_t at = m.run_offset > spans[i].offset ? m.run_offset - spans[i].offset : 0;
+            steps_[first + i].bookmarks.push_back({std::move(m.name), at});
+        }
+    }
+    has_text_ = false;
+    text_.clear();
+    segments_.clear();
+    marks_.clear();
+}
+
+// A new step takes the bookmarks waiting for one, at its start.
+void StepBuilder::push(SpeakStep step) {
+    for (std::wstring& name : waiting_) step.bookmarks.push_back({std::move(name), 0});
+    waiting_.clear();
+    steps_.push_back(std::move(step));
+}
+
+std::vector<SpeakStep> StepBuilder::finish() {
+    flush(false);
+    if (!steps_.empty()) {   // bookmarks with no step after them: the end of the last step
+        SpeakStep& last = steps_.back();
+        const size_t end = last.kind == SpeakStep::Kind::Piece ? last.text.size() : last.silence_ms;
+        for (std::wstring& name : waiting_) last.bookmarks.push_back({std::move(name), end});
+    }
+    waiting_.clear();
+    for (auto it = steps_.rbegin(); it != steps_.rend(); ++it) {
+        if (it->kind != SpeakStep::Kind::Piece) continue;
+        it->last_in_plan = true;
+        break;
+    }
+    return std::move(steps_);
+}
+
+// Where piece.text[pos] came from, as [begin, end): empty for a character past its fragment's own text (a space
+// build_steps put in), which maps to that fragment's end.
+void locate(const SpeakStep& piece, size_t pos, ULONG& begin, ULONG& end) {
+    const SourceSpan* span = nullptr;
+    for (const SourceSpan& s : piece.sources) {
+        if (s.char_offset > pos) break;
+        span = &s;
+    }
+    if (!span) {
+        begin = end = piece.src_offset;
+        return;
+    }
+    const size_t rel = pos - span->char_offset;
+    if (rel < span->src_length) {
+        begin = span->src_offset + static_cast<ULONG>(rel);
+        end = begin + 1;
+    } else {
+        begin = end = span->src_offset + span->src_length;
+    }
+}
+
+} // namespace
+
+std::vector<SpeakStep> build_steps(const std::vector<PlanItem>& plan, size_t max_weight, size_t early_over,
+                                   size_t early_min_side) {
+    StepBuilder builder(max_weight, early_over, early_min_side);
+    for (const PlanItem& item : plan) builder.add(item);
+    return builder.finish();
+}
+
+SkipPlan plan_sentence_skip(const std::vector<SkipPiece>& pieces, size_t first, bool current, long count) {
+    SkipPlan plan;
+    size_t i = first;
+    // Drops the pieces of one sentence from i on, up to and including its sentence end; true when one was not passed
+    // over already (the sentence counts).
+    const auto drop_sentence = [&] {
+        bool any = false;
+        while (i < pieces.size()) {
+            const SkipPiece& p = pieces[i];
+            if (!p.passed_over) { plan.drop.push_back(i); any = true; }
+            ++i;
+            if (p.sentence_end) break;
+        }
+        return any;
+    };
+    if (current) {
+        plan.skipped = 1;
+        if (first > 0 && first - 1 < pieces.size() && !pieces[first - 1].sentence_end) drop_sentence();   // the rest of it
+    }
+    while (i < pieces.size() && plan.skipped < count)
+        if (drop_sentence()) ++plan.skipped;
+    return plan;
+}
+
+namespace {
+// `step` starts exactly where `before`, the step before it, ended: both pieces of one run (no spell-out between, the
+// same rate and volume) and its first character right after the other's last. True for a hard cut of the splitter
+// (no space or clause mark within the budget); false for a cut at whitespace or after a clause mark, which skips the
+// whitespace, and between runs, which markup separates.
+bool continues(const SpeakStep& before, const SpeakStep& step) {
+    // A sentence end is never a hard cut, though the next sentence can start right at it: "「本当？！」「うん」".
+    return before.kind == SpeakStep::Kind::Piece && step.kind == SpeakStep::Kind::Piece && !before.spell_out && !step.spell_out &&
+           !before.sentence_end &&
+           before.rate_adj == step.rate_adj && before.volume == step.volume && before.src_offset + before.src_length == step.src_offset;
+}
+} // namespace
+
+std::vector<std::wstring> spoken_texts(const std::vector<SpeakStep>& steps, const TextRules& rules, bool english_voice,
+                                       const BiasDictionary* bias) {
+    std::vector<std::wstring> said(steps.size());
+    RunState run;   // the repeated symbol, the symbol run, the letter run, the word and the link the piece before ended in
+    for (size_t i = 0; i < steps.size(); ++i) {
+        if (steps[i].kind != SpeakStep::Kind::Piece) continue;
+        if (i == 0 || !continues(steps[i - 1], steps[i])) run = RunState{};
+        said[i] = apply_text_rules(steps[i].text, rules, english_voice, &run, bias);
+    }
+    return said;
+}
+
+SourceRange source_range(const SpeakStep& piece, size_t char_offset, size_t length) {
+    ULONG first_begin = 0, first_end = 0;
+    locate(piece, char_offset, first_begin, first_end);
+    if (length == 0) return {first_begin, 0};
+    ULONG last_begin = 0, last_end = 0;
+    locate(piece, char_offset + length - 1, last_begin, last_end);
+    return {first_begin, last_end > first_begin ? last_end - first_begin : 0};
+}
+
+} // namespace kokoro_sapi

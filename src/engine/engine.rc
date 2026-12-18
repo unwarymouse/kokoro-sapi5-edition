@@ -1,0 +1,30 @@
+#include <winver.h>
+#include "version.h"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION KOKORO_SAPI_VERSION_MAJOR,KOKORO_SAPI_VERSION_MINOR,KOKORO_SAPI_VERSION_PATCH,0
+ PRODUCTVERSION KOKORO_SAPI_VERSION_MAJOR,KOKORO_SAPI_VERSION_MINOR,KOKORO_SAPI_VERSION_PATCH,0
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_DLL
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "FileDescription", "Kokoro TTS SAPI 5 engine"
+            VALUE "FileVersion", KOKORO_SAPI_VERSION_STRING
+            VALUE "InternalName", "KokoroSapi"
+            VALUE "LegalCopyright", "GPL v3; see LICENSES"
+            VALUE "OriginalFilename", "KokoroSapi.dll"
+            VALUE "ProductName", "Kokoro TTS"
+            VALUE "ProductVersion", KOKORO_SAPI_VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

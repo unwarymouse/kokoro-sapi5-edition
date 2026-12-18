@@ -1,0 +1,26 @@
+# Downloaded archives and model files (build.py fetch; the Kokoro model and voices under downloads/kokoro)
+downloads/
+# Kokoro model binaries, wherever they are copied
+*.onnx
+*.onnx.data
+model/voices/*.bin
+# Build output
+build/
+out/
+dist/stage/
+dist/*.exe
+dist/*.zip
+*.user
+.vs/
+# Portable Inno Setup unpacked by build.py fetch
+tools/innosetup/
+# Third-party sources and builds (eSpeak NG, phase 2)
+third_party/
+# Local tool state and logs
+.superpowers/
+.claude/
+*.log
+# Private session notes, kept locally only
+HANDOFF.md
+__pycache__/
+*.pyc

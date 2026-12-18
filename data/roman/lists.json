@@ -1,0 +1,1023 @@
+{
+  "heading": [
+    "act",
+    "amendment",
+    "annex",
+    "article",
+    "book",
+    "canto",
+    "chapter",
+    "division",
+    "episode",
+    "grade",
+    "level",
+    "mk",
+    "part",
+    "phase",
+    "plate",
+    "protocol",
+    "psalm",
+    "scene",
+    "schedule",
+    "section",
+    "stage",
+    "super bowl",
+    "tier",
+    "title",
+    "vol",
+    "vol.",
+    "volume",
+    "world war",
+    "wrestlemania"
+  ],
+  "titles": [
+    {
+      "title": "atlas",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "title": "battlefield",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "title": "breath of fire",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "title": "civ",
+      "numerals": [
+        "V",
+        "VI"
+      ]
+    },
+    {
+      "title": "civilization",
+      "numerals": [
+        "V",
+        "VI"
+      ]
+    },
+    {
+      "title": "dragon quest",
+      "numerals": [
+        "V",
+        "VI",
+        "X"
+      ]
+    },
+    {
+      "title": "elder scrolls",
+      "numerals": [
+        "V",
+        "VI"
+      ]
+    },
+    {
+      "title": "final fantasy",
+      "numerals": [
+        "V",
+        "VI",
+        "X"
+      ]
+    },
+    {
+      "title": "gradius",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "title": "grand theft auto",
+      "numerals": [
+        "V",
+        "VI"
+      ]
+    },
+    {
+      "title": "gta",
+      "numerals": [
+        "V",
+        "VI"
+      ]
+    },
+    {
+      "title": "iphone",
+      "numerals": [
+        "X"
+      ]
+    },
+    {
+      "title": "king's quest",
+      "numerals": [
+        "V",
+        "VI"
+      ]
+    },
+    {
+      "title": "mac os",
+      "numerals": [
+        "X"
+      ]
+    },
+    {
+      "title": "metal gear solid",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "title": "might and magic",
+      "numerals": [
+        "V",
+        "VI",
+        "X"
+      ]
+    },
+    {
+      "title": "quest for glory",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "title": "ridge racer",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "title": "rocky",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "title": "samurai shodown",
+      "numerals": [
+        "V",
+        "VI"
+      ]
+    },
+    {
+      "title": "saturn",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "title": "shin megami tensei",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "title": "soulcalibur",
+      "numerals": [
+        "V",
+        "VI"
+      ]
+    },
+    {
+      "title": "space quest",
+      "numerals": [
+        "V",
+        "VI"
+      ]
+    },
+    {
+      "title": "star ocean",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "title": "star trek",
+      "numerals": [
+        "V",
+        "VI"
+      ]
+    },
+    {
+      "title": "street fighter",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "title": "suikoden",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "title": "ultima",
+      "numerals": [
+        "V",
+        "VI"
+      ]
+    },
+    {
+      "title": "wizardry",
+      "numerals": [
+        "V",
+        "VI"
+      ]
+    }
+  ],
+  "regnal": [
+    "abdullah",
+    "afonso",
+    "albert",
+    "alexander",
+    "alfonso",
+    "amenhotep",
+    "anastasius",
+    "andronicus",
+    "antiochus",
+    "artaxerxes",
+    "augustus",
+    "basil",
+    "bayezid",
+    "bela",
+    "benedict",
+    "boleslaw",
+    "boniface",
+    "boris",
+    "carl",
+    "carlos",
+    "carol",
+    "casimir",
+    "catherine",
+    "celestine",
+    "charles",
+    "christian",
+    "clement",
+    "cleopatra",
+    "conrad",
+    "constantine",
+    "cyrus",
+    "damasus",
+    "darius",
+    "david",
+    "edmund",
+    "edward",
+    "elizabeth",
+    "eric",
+    "erik",
+    "eugene",
+    "felipe",
+    "felix",
+    "ferdinand",
+    "francis",
+    "franz",
+    "franz joseph",
+    "frederick",
+    "frederik",
+    "friedrich",
+    "gelasius",
+    "george",
+    "gregory",
+    "guillaume",
+    "gustaf",
+    "gustav",
+    "haakon",
+    "hadrian",
+    "hans-adam",
+    "harald",
+    "harold",
+    "hassan",
+    "henri",
+    "henry",
+    "heraclius",
+    "honorius",
+    "humbert",
+    "innocent",
+    "isabella",
+    "ivan",
+    "james",
+    "jean",
+    "john",
+    "john paul",
+    "joseph",
+    "juan carlos",
+    "julius",
+    "justinian",
+    "kenneth",
+    "leo",
+    "leopold",
+    "letsie",
+    "louis",
+    "lucius",
+    "ludwig",
+    "magnus",
+    "manuel",
+    "marcellus",
+    "margrethe",
+    "maria",
+    "martin",
+    "mary",
+    "matthias",
+    "maximilian",
+    "mehmed",
+    "mehmet",
+    "michael",
+    "mohammed",
+    "mswati",
+    "murad",
+    "napoleon",
+    "nicholas",
+    "nikephoros",
+    "olaf",
+    "olav",
+    "oscar",
+    "osman",
+    "otto",
+    "paul",
+    "pedro",
+    "pelagius",
+    "peter",
+    "philip",
+    "philippe",
+    "pius",
+    "psamtik",
+    "ptolemy",
+    "rama",
+    "rameses",
+    "ramesses",
+    "ramses",
+    "richard",
+    "robert",
+    "rudolf",
+    "rudolph",
+    "selim",
+    "sergius",
+    "seti",
+    "shapur",
+    "sigismund",
+    "simeon",
+    "sixtus",
+    "stanislaus",
+    "stephen",
+    "suleiman",
+    "theodosius",
+    "thutmose",
+    "tupou",
+    "umberto",
+    "urban",
+    "victor emmanuel",
+    "wenceslaus",
+    "wilhelm",
+    "willem",
+    "william",
+    "xerxes"
+  ],
+  "regnal_single_letter": [
+    {
+      "name": "alfonso",
+      "numerals": [
+        "V",
+        "X"
+      ]
+    },
+    {
+      "name": "antiochus",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "artaxerxes",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "boniface",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "carl",
+      "numerals": [
+        "X"
+      ]
+    },
+    {
+      "name": "carlos",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "celestine",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "charles",
+      "numerals": [
+        "V",
+        "X"
+      ]
+    },
+    {
+      "name": "christian",
+      "numerals": [
+        "X"
+      ]
+    },
+    {
+      "name": "clement",
+      "numerals": [
+        "V",
+        "X"
+      ]
+    },
+    {
+      "name": "constantine",
+      "numerals": [
+        "V",
+        "X"
+      ]
+    },
+    {
+      "name": "edward",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "felipe",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "ferdinand",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "frederick",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "frederik",
+      "numerals": [
+        "V",
+        "X"
+      ]
+    },
+    {
+      "name": "george",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "gustaf",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "gustav",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "haakon",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "harald",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "henry",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "innocent",
+      "numerals": [
+        "V",
+        "X"
+      ]
+    },
+    {
+      "name": "ivan",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "james",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "leo",
+      "numerals": [
+        "X"
+      ]
+    },
+    {
+      "name": "mehmed",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "mehmet",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "mohammed",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "murad",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "nicholas",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "olav",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "paul",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "pedro",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "philip",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "pius",
+      "numerals": [
+        "V",
+        "X"
+      ]
+    },
+    {
+      "name": "ptolemy",
+      "numerals": [
+        "V",
+        "X"
+      ]
+    },
+    {
+      "name": "rama",
+      "numerals": [
+        "V",
+        "X"
+      ]
+    },
+    {
+      "name": "rameses",
+      "numerals": [
+        "V",
+        "X"
+      ]
+    },
+    {
+      "name": "ramesses",
+      "numerals": [
+        "V",
+        "X"
+      ]
+    },
+    {
+      "name": "ramses",
+      "numerals": [
+        "V",
+        "X"
+      ]
+    },
+    {
+      "name": "sixtus",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "tupou",
+      "numerals": [
+        "V"
+      ]
+    },
+    {
+      "name": "urban",
+      "numerals": [
+        "V"
+      ]
+    }
+  ],
+  "royal_titles": [
+    "caliph",
+    "czar",
+    "czarina",
+    "emperor",
+    "empress",
+    "kaiser",
+    "king",
+    "pharaoh",
+    "pope",
+    "queen",
+    "shah",
+    "sultan",
+    "tsar",
+    "tsarina"
+  ],
+  "after_pronoun_i": [
+    "agree",
+    "also",
+    "always",
+    "am",
+    "analyse",
+    "analyze",
+    "argue",
+    "ask",
+    "asked",
+    "assume",
+    "ate",
+    "beat",
+    "begin",
+    "believe",
+    "bought",
+    "built",
+    "can",
+    "can't",
+    "cannot",
+    "chose",
+    "compare",
+    "conclude",
+    "consider",
+    "continue",
+    "could",
+    "couldn't",
+    "demonstrate",
+    "describe",
+    "did",
+    "didn't",
+    "disagree",
+    "discuss",
+    "do",
+    "don't",
+    "doubt",
+    "enjoyed",
+    "ever",
+    "examine",
+    "expect",
+    "explain",
+    "explore",
+    "feel",
+    "felt",
+    "find",
+    "finished",
+    "forgot",
+    "found",
+    "gave",
+    "get",
+    "give",
+    "go",
+    "got",
+    "guess",
+    "hate",
+    "hated",
+    "have",
+    "haven't",
+    "hope",
+    "introduce",
+    "just",
+    "keep",
+    "knew",
+    "know",
+    "learned",
+    "like",
+    "liked",
+    "love",
+    "loved",
+    "made",
+    "make",
+    "may",
+    "mean",
+    "meant",
+    "met",
+    "might",
+    "missed",
+    "must",
+    "need",
+    "needed",
+    "never",
+    "only",
+    "ordered",
+    "played",
+    "prefer",
+    "present",
+    "propose",
+    "provide",
+    "put",
+    "read",
+    "really",
+    "recommend",
+    "remember",
+    "said",
+    "saw",
+    "say",
+    "see",
+    "shall",
+    "should",
+    "shouldn't",
+    "show",
+    "started",
+    "still",
+    "suggest",
+    "summarise",
+    "summarize",
+    "suppose",
+    "take",
+    "tell",
+    "think",
+    "thought",
+    "told",
+    "took",
+    "tried",
+    "try",
+    "understand",
+    "use",
+    "used",
+    "want",
+    "wanted",
+    "watched",
+    "went",
+    "wish",
+    "won't",
+    "wonder",
+    "would",
+    "wouldn't",
+    "write",
+    "wrote"
+  ],
+  "iv_before": [
+    "a",
+    "an",
+    "her",
+    "his",
+    "my",
+    "our",
+    "peripheral",
+    "the",
+    "their",
+    "via",
+    "your"
+  ],
+  "iv_before_weak": [
+    "after",
+    "among",
+    "another",
+    "before",
+    "by",
+    "central",
+    "continuous",
+    "during",
+    "establish",
+    "established",
+    "for",
+    "get",
+    "gets",
+    "getting",
+    "give",
+    "given",
+    "gives",
+    "giving",
+    "got",
+    "had",
+    "has",
+    "have",
+    "having",
+    "in",
+    "insert",
+    "inserted",
+    "inserting",
+    "into",
+    "need",
+    "needed",
+    "needing",
+    "needs",
+    "new",
+    "no",
+    "obtain",
+    "obtained",
+    "of",
+    "on",
+    "place",
+    "placed",
+    "placing",
+    "receive",
+    "received",
+    "receives",
+    "receiving",
+    "require",
+    "required",
+    "requires",
+    "requiring",
+    "second",
+    "start",
+    "started",
+    "starting",
+    "starts",
+    "with",
+    "without"
+  ],
+  "iv_after_clear": [
+    "acetaminophen",
+    "antibiotic",
+    "antibiotics",
+    "bolus",
+    "boluses",
+    "cannula",
+    "cannulas",
+    "catheter",
+    "catheters",
+    "chemotherapy",
+    "drip",
+    "drips",
+    "fluids",
+    "heparin",
+    "hydration",
+    "infusion",
+    "infusions",
+    "injection",
+    "injections",
+    "insertion",
+    "ketamine",
+    "medication",
+    "medications",
+    "morphine",
+    "needle",
+    "needles",
+    "nutrition",
+    "saline",
+    "sedation",
+    "steroids",
+    "therapy",
+    "tubing",
+    "vitamin",
+    "vitamins"
+  ],
+  "iv_after_generic": [
+    "access",
+    "administration",
+    "bag",
+    "bags",
+    "contrast",
+    "dose",
+    "doses",
+    "drug",
+    "drugs",
+    "fluid",
+    "form",
+    "line",
+    "lines",
+    "placement",
+    "pole",
+    "poles",
+    "port",
+    "ports",
+    "pump",
+    "pumps",
+    "push",
+    "route",
+    "site",
+    "sites",
+    "solution",
+    "solutions",
+    "stand",
+    "start",
+    "team",
+    "treatment",
+    "treatments",
+    "use"
+  ],
+  "iv_not_after": [
+    "army",
+    "beta",
+    "campaign",
+    "cast",
+    "century",
+    "characters",
+    "chord",
+    "chords",
+    "congress",
+    "corps",
+    "crusade",
+    "demo",
+    "division",
+    "edition",
+    "ending",
+    "engine",
+    "era",
+    "expansion",
+    "fleet",
+    "game",
+    "games",
+    "graphics",
+    "international",
+    "legion",
+    "map",
+    "mod",
+    "mods",
+    "movement",
+    "multiplayer",
+    "patch",
+    "physics",
+    "prequel",
+    "progression",
+    "protagonist",
+    "reich",
+    "release",
+    "remake",
+    "remaster",
+    "remastered",
+    "republic",
+    "sequel",
+    "soundtrack",
+    "story",
+    "symphony",
+    "trailer",
+    "trilogy",
+    "update",
+    "version"
+  ],
+  "iv_not_before": [
+    "appendix",
+    "category",
+    "class",
+    "exhibit",
+    "figure",
+    "gen",
+    "generation",
+    "grade",
+    "group",
+    "item",
+    "lesson",
+    "model",
+    "module",
+    "rank",
+    "round",
+    "rule",
+    "season",
+    "sector",
+    "series",
+    "stage",
+    "step",
+    "table",
+    "type",
+    "unit",
+    "version",
+    "zone"
+  ]
+}
