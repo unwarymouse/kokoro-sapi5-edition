@@ -59,7 +59,8 @@ struct KokoroModel::Impl {
     int threads = 1;
     std::unique_ptr<Ort::Env> env;
     std::unique_ptr<Ort::Session> session;
-    Ort::RunOptions run_options{nullptr};
+    // Null until load() has the ORT API: destroying even an empty Ort::RunOptions calls into it.
+    std::unique_ptr<Ort::RunOptions> run_options;
     std::mutex cancel_mutex;               // cancel and reset set both flags together
     std::atomic<bool> cancelled{false};
     std::string ids_name, style_name, speed_name, audio_name;
@@ -71,7 +72,7 @@ KokoroModel::KokoroModel() : impl_(std::make_unique<Impl>()) {}
 KokoroModel::~KokoroModel() {
     if (impl_) {   // the ORT objects go before the Env they were made with
         impl_->session.reset();
-        impl_->run_options = Ort::RunOptions{nullptr};
+        impl_->run_options.reset();
         impl_->env.reset();
     }
 }
@@ -102,11 +103,11 @@ bool KokoroModel::load(const std::wstring& model_path, const std::wstring& runti
         options.DisableMemPattern();   // every text has its own shapes: a memory pattern would never be reused
         options.DisableProfiling();
         for (const auto& [key, value] : tuning.session_config) options.AddConfigEntry(key.c_str(), value.c_str());
-        Ort::RunOptions run_options;
-        for (const auto& [key, value] : tuning.run_config) run_options.AddConfigEntry(key.c_str(), value.c_str());
+        auto run_options = std::make_unique<Ort::RunOptions>();
+        for (const auto& [key, value] : tuning.run_config) run_options->AddConfigEntry(key.c_str(), value.c_str());
         {   // cancel() and reset_cancel() may come from the synthesis thread meanwhile
             std::lock_guard lock(m.cancel_mutex);
-            if (m.cancelled) run_options.SetTerminate();
+            if (m.cancelled) run_options->SetTerminate();
             m.run_options = std::move(run_options);
         }
         auto session = std::make_unique<Ort::Session>(*m.env, model_path.c_str(), options);
@@ -157,12 +158,12 @@ bool KokoroModel::load(const std::wstring& model_path, const std::wstring& runti
 void KokoroModel::cancel() {
     std::lock_guard lock(impl_->cancel_mutex);
     impl_->cancelled = true;
-    if (impl_->run_options) impl_->run_options.SetTerminate();
+    if (impl_->run_options) impl_->run_options->SetTerminate();
 }
 
 void KokoroModel::reset_cancel() {
     std::lock_guard lock(impl_->cancel_mutex);
-    if (impl_->run_options) impl_->run_options.UnsetTerminate();
+    if (impl_->run_options) impl_->run_options->UnsetTerminate();
     impl_->cancelled = false;
 }
 
@@ -187,7 +188,7 @@ KokoroModel::Result KokoroModel::run(const std::vector<int64_t>& ids, const floa
         };
         const char* input_names[3] = {m.ids_name.c_str(), m.style_name.c_str(), m.speed_name.c_str()};
         const char* output_names[1] = {m.audio_name.c_str()};
-        std::vector<Ort::Value> outputs = m.session->Run(m.run_options, input_names, inputs, 3, output_names, 1);
+        std::vector<Ort::Value> outputs = m.session->Run(*m.run_options, input_names, inputs, 3, output_names, 1);
         if (outputs.empty() || !outputs[0].IsTensor()) { error = "the model gave no audio tensor"; return Result::error; }
         const size_t count = outputs[0].GetTensorTypeAndShapeInfo().GetElementCount();
         const float* samples = outputs[0].GetTensorData<float>();
