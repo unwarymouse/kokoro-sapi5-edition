@@ -5,6 +5,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest.h>
 #include "engine.h"
+#include <algorithm>
 #include <deque>
 #include <string>
 #include <vector>
@@ -21,6 +22,12 @@ int g_connects = 0;
 int g_lose_at = 0;      // the host goes away on this request (1-based; 0: never)
 bool g_lost = false;
 bool g_silent = false;  // the host never answers
+std::vector<int> g_lose_more;      // the host goes away on these requests too (1-based)
+std::string g_poison;              // the host goes away whenever it is asked to say this
+bool g_stuck_frame = false;        // the host stops in the middle of a frame: a read's timeout, which is for the first
+                                   // byte only, no longer ends it (PipeStream::read_frame)
+bool g_hang_second = false;        // only the first request is answered
+bool g_unbounded_read = false;     // such a read had no way out
 constexpr size_t kPieceSamples = 24000;
 } // namespace
 
@@ -42,8 +49,12 @@ HostClient::ConnectResult HostClient::connect(const HostLocation&, DWORD, const 
 bool HostClient::send_synth(const proto::SynthRequest& r) {
     if (g_lost) return false;
     g_sent.push_back(r);
-    if (static_cast<int>(g_sent.size()) == g_lose_at) { g_lost = true; return true; }
-    if (g_silent) return true;
+    const int n = static_cast<int>(g_sent.size());
+    if (n == g_lose_at || std::count(g_lose_more.begin(), g_lose_more.end(), n) || (!g_poison.empty() && r.text == g_poison)) {
+        g_lost = true;
+        return true;
+    }
+    if (g_silent || (g_hang_second && n > 1)) return true;
     proto::AudioFrame audio;
     audio.request_id = r.request_id;
     audio.pcm.assign(kPieceSamples, 1000);
@@ -56,6 +67,12 @@ bool HostClient::send_cancel(uint32_t id) {
     return !g_lost;
 }
 PipeStream::ReadStatus HostClient::read(proto::Frame& out, DWORD, const std::function<bool()>& should_abort) {
+    if (g_stuck_frame && g_frames.empty()) {
+        for (const ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 3000; Sleep(1))
+            if (should_abort && should_abort()) return PipeStream::ReadStatus::Aborted;
+        g_unbounded_read = true;
+        return PipeStream::ReadStatus::Closed;
+    }
     if (g_frames.empty()) {
         if (g_lost) return PipeStream::ReadStatus::Closed;
         if (should_abort && should_abort()) return PipeStream::ReadStatus::Aborted;
@@ -92,6 +109,7 @@ struct Site : ISpTTSEngineSite {
     bool events_in_order = true;
     int writes = 0;
     std::vector<SPEVENT> sentences;
+    std::vector<std::wstring> bookmarks;
     int skip_at = -1, abort_at = -1;   // from this many writes on
     long skip = 1, skipped = 0;
     virtual ~Site() = default;
@@ -103,6 +121,7 @@ struct Site : ISpTTSEngineSite {
             if (e[i].ullAudioStreamOffset < last_event || e[i].ullAudioStreamOffset < bytes) events_in_order = false;
             last_event = e[i].ullAudioStreamOffset;
             if (e[i].eEventId == SPEI_SENTENCE_BOUNDARY) sentences.push_back(e[i]);
+            if (e[i].eEventId == SPEI_TTS_BOOKMARK) bookmarks.push_back(reinterpret_cast<const wchar_t*>(e[i].lParam));
         }
         return S_OK;
     }
@@ -117,21 +136,30 @@ struct Site : ISpTTSEngineSite {
     STDMETHODIMP CompleteSkip(long n) override { skipped = n; skip_at = -1; return S_OK; }
 };
 
-HRESULT speak(const std::wstring& text, Site& site, const wchar_t* voice = L"", int quick_start = 1) {
+HRESULT speak(const SPVTEXTFRAG* frags, Site& site, const wchar_t* voice = L"", int quick_start = 1) {
     g_settings = UserSettings{};
     g_settings.active_voice = voice;
     g_settings.quick_start = quick_start;
     g_settings.sentence_pause_ms = 0;
     g_sent.clear(); g_frames.clear(); g_connects = 0; g_lost = false;
+    CKokoroEngine* const engine = new CKokoroEngine;
+    const HRESULT hr = engine->Speak(0, GUID_NULL, nullptr, frags, &site);
+    engine->Release();
+    return hr;
+}
+
+SPVTEXTFRAG fragment(SPVACTIONS action, const std::wstring& text) {
     SPVTEXTFRAG f{};
-    f.State.eAction = SPVA_Speak;
+    f.State.eAction = action;
     f.State.Volume = 100;
     f.pTextStart = text.c_str();
     f.ulTextLen = static_cast<ULONG>(text.size());
-    CKokoroEngine* const engine = new CKokoroEngine;
-    const HRESULT hr = engine->Speak(0, GUID_NULL, nullptr, &f, &site);
-    engine->Release();
-    return hr;
+    return f;
+}
+
+HRESULT speak(const std::wstring& text, Site& site, const wchar_t* voice = L"", int quick_start = 1) {
+    const SPVTEXTFRAG f = fragment(SPVA_Speak, text);
+    return speak(&f, site, voice, quick_start);
 }
 
 const std::wstring kThree = L"One one one. Two two two. Three three three.";
@@ -201,4 +229,72 @@ TEST_CASE("a host lost at any piece is replaced once, with no audio repeated or 
         CHECK(s.events_in_order);
     }
     g_lose_at = 0;
+}
+
+TEST_CASE("a long Speak outlives every host it loses, as long as it gets on in between") {
+    g_lose_more = {1, 4, 7};   // each loss is of a piece that the next host says
+    Site s;
+    CHECK(speak(kThree + L" Four four four.", s) == S_OK);
+    g_lose_more.clear();
+    CHECK(s.bytes == 4 * kPieceSamples * 2);
+    CHECK(s.sentences.size() == 4);
+    CHECK(s.events_in_order);
+}
+
+TEST_CASE("a piece that no host survives is left out, and the rest is spoken") {
+    for (const std::string poison : {"One one one.", "Two two two."}) {
+        CAPTURE(poison);
+        const std::wstring one = L"One one one. ", two = L"Two two two. ", three = L"Three three three.", a = L"a", b = L"b";
+        SPVTEXTFRAG f5 = fragment(SPVA_Speak, three);
+        SPVTEXTFRAG f4 = fragment(SPVA_Bookmark, b); f4.pNext = &f5;
+        SPVTEXTFRAG f3 = fragment(SPVA_Speak, two); f3.pNext = &f4;
+        SPVTEXTFRAG f2 = fragment(SPVA_Bookmark, a); f2.pNext = &f3;
+        SPVTEXTFRAG f1 = fragment(SPVA_Speak, one); f1.pNext = &f2;
+        g_poison = poison;
+        Site s;
+        CHECK(speak(&f1, s) == S_OK);
+        g_poison.clear();
+        CHECK(s.bytes == 2 * kPieceSamples * 2);
+        CHECK(s.bookmarks == std::vector<std::wstring>{L"a", L"b"});
+        CHECK(s.events_in_order);
+    }
+}
+
+TEST_CASE("a host that dies of everything ends the Speak with an error") {
+    g_lose_more = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+    Site s;
+    CHECK(FAILED(speak(kThree + L" Four four four. Five five five. Six six six.", s)));
+    g_lose_more.clear();
+    CHECK(g_connects <= 4);
+    CHECK(s.bytes == 0);
+}
+
+TEST_CASE("an abort is not held up by a host that stopped in the middle of a frame") {
+    Site s;
+    s.abort_at = 3;   // the second request is in flight, cancelled, and its DONE never comes
+    g_stuck_frame = true;
+    g_hang_second = true;
+    const ULONGLONG t0 = GetTickCount64();
+    CHECK(SUCCEEDED(speak(kThree, s)));
+    g_stuck_frame = g_hang_second = false;
+    CHECK_FALSE(g_unbounded_read);
+    CHECK(GetTickCount64() - t0 < 2000);
+}
+
+TEST_CASE("a skip past the last sentence ends the Speak: no silence after it, but its bookmarks") {
+    const std::wstring text = L"One one one. ", empty, last = L"last";
+    SPVTEXTFRAG f3 = fragment(SPVA_Bookmark, last);
+    SPVTEXTFRAG f2 = fragment(SPVA_Silence, empty); f2.State.SilenceMSecs = 10000; f2.pNext = &f3;
+    SPVTEXTFRAG f1 = fragment(SPVA_Speak, text); f1.pNext = &f2;
+    Site s;
+    s.skip_at = 2;
+    s.skip = 5;
+    CHECK(speak(&f1, s) == S_OK);
+    CHECK(s.skipped == 1);
+    CHECK(s.writes == 2);
+    CHECK(s.bookmarks == std::vector<std::wstring>{L"last"});
+    Site one;   // a skip that can be done in full leaves the silence
+    one.skip_at = 2;
+    CHECK(speak(&f1, one) == S_OK);
+    CHECK(one.bytes > 10 * 48000);
 }

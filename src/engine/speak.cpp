@@ -11,6 +11,7 @@
 #include "engine.h"
 #include <algorithm>
 #include <climits>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <mutex>
@@ -91,7 +92,7 @@ private:
     bool top_up();
     PieceResult collect(const Piece& piece, std::vector<int16_t>& pcm);
     void forget_request(uint32_t id);
-    Outcome recover(size_t from);
+    Outcome recover(size_t k, bool& left_out);
     void cancel_outstanding();
     // the steps
     Outcome execute();
@@ -106,8 +107,10 @@ private:
     size_t send_next_ = 0;                 // the next piece to send
     std::vector<uint32_t> in_flight_;      // request ids sent and not yet DONE
     std::vector<uint32_t> cancelled_;      // request ids a skip cancelled whose DONE has not come yet
-    int reconnects_ = 0;
+    int losses_ = 0;                       // hosts lost since a piece last had its DONE (recover)
+    bool progress_ = false;                // a piece had its DONE in this Speak
     long skip_count_ = 0;                  // the forward skip take_skip() accepted
+    bool skipped_to_end_ = false;          // a skip asked for more sentences than were left: no silence after it either
     bool stream_suspect_ = false;          // an abort cut a read short: the stream may sit mid-frame
     HRESULT hr_ = S_OK;
     std::vector<int16_t> slice_;           // one slice with the gain applied
@@ -281,7 +284,8 @@ bool SpeakSession::take_skip() {
 // it did not end one (an early cut's first part), then whole sentences until skip_count_ are skipped or the plan
 // ends. Dropped requests in flight are cancelled and move from the window to cancelled_ (their frames are passed over
 // when they come, and the end of the Speak waits for their DONE). Silences and silent pieces are not sentences and
-// stay; the bookmarks of dropped pieces still fire. SAPI hears how many sentences were really skipped.
+// stay, unless the skip asked for more sentences than were left: SAPI then wants the Speak to end. The bookmarks of
+// what is dropped still fire. SAPI hears how many sentences were really skipped.
 void SpeakSession::complete_skip(size_t first, long current) {
     std::vector<SkipPiece> view;
     view.reserve(pieces_.size());
@@ -297,6 +301,7 @@ void SpeakSession::complete_skip(size_t first, long current) {
             cancelled_.push_back(p.request_id);
         }
     }
+    if (plan.skipped < skip_count_) skipped_to_end_ = true;
     site_->CompleteSkip(plan.skipped);
     skip_count_ = 0;
 }
@@ -414,9 +419,10 @@ bool SpeakSession::send_piece(Piece& piece) {
 }
 
 // Keeps kWindow requests in flight, so the host synthesizes the next piece while this one plays. Skipped and silent
-// pieces are passed over. False: a send failed (the host is gone).
+// pieces are passed over. After a lost host only one, until it has its DONE: another loss is then that piece's doing
+// (recover). False: a send failed (the host is gone).
 bool SpeakSession::top_up() {
-    while (send_next_ < pieces_.size() && in_flight_.size() < kWindow) {
+    while (send_next_ < pieces_.size() && in_flight_.size() < (losses_ > 0 ? 1 : kWindow)) {
         Piece& p = pieces_[send_next_];
         if (!p.skipped && !p.silent && !send_piece(p)) return false;
         ++send_next_;
@@ -426,7 +432,7 @@ bool SpeakSession::top_up() {
 
 // Reads frames until the piece's DONE, collecting its audio. Frames of other requests (cancelled by a skip, or left
 // from an earlier Speak) are passed over. A host whose pipe closes, or that has not finished the piece within
-// kPieceTimeoutMs (alive but stuck), is Lost.
+// kPieceTimeoutMs (alive but stuck, even in the middle of a frame, where read's own timeout no longer runs), is Lost.
 SpeakSession::PieceResult SpeakSession::collect(const Piece& piece, std::vector<int16_t>& pcm) {
     HostClient& client = engine_.client();
     const ULONGLONG deadline = GetTickCount64() + kPieceTimeoutMs;
@@ -437,8 +443,13 @@ SpeakSession::PieceResult SpeakSession::collect(const Piece& piece, std::vector<
             return PieceResult::Lost;
         }
         proto::Frame f;
-        const PipeStream::ReadStatus st = client.read(f, static_cast<DWORD>(deadline - now), [this] { return aborted(); });
+        bool stop = false;
+        const PipeStream::ReadStatus st = client.read(f, static_cast<DWORD>(deadline - now), [&] {
+            stop = aborted();
+            return stop || GetTickCount64() >= deadline;
+        });
         if (st == PipeStream::ReadStatus::Aborted) {
+            if (!stop) continue;   // the deadline, checked above
             stream_suspect_ = true;
             return PieceResult::Aborted;
         }
@@ -468,22 +479,30 @@ void SpeakSession::forget_request(uint32_t id) {
     std::erase(cancelled_, id);
 }
 
-// The host's pipe closed, a send failed, or the host stopped answering: one new connection per Speak, then the pieces
-// from `from` (the first one not collected yet) are sent again. A second loss fails the Speak.
-SpeakSession::Outcome SpeakSession::recover(size_t from) {
+// The host's pipe closed, a send failed, or the host stopped answering, with piece k not collected yet: a new
+// connection, and k is sent again, alone. When that host is lost too, k is what hosts die of: it is left out (left_out,
+// like a piece the host reports an error for) and the Speak goes on with the next one, so one bad piece does not
+// silence the text after it. Fails when that next one loses a host as well, or when there is nothing else to say and
+// nothing was said. A long Speak may lose any number of hosts as long as a piece gets its DONE in between.
+SpeakSession::Outcome SpeakSession::recover(size_t k, bool& left_out) {
     drop_connection();
     in_flight_.clear();
     cancelled_.clear();
-    if (reconnects_++ > 0) {
+    ++losses_;
+    left_out = losses_ == 2;
+    const bool more = std::any_of(pieces_.begin() + static_cast<std::ptrdiff_t>(k) + 1, pieces_.end(),
+                                  [](const Piece& p) { return !p.skipped && !p.silent; });
+    if (losses_ > 2 || (left_out && !more && !progress_)) {
         engine_log().log("lost the voice host for %ls again: giving up on this utterance", voice_id_.c_str());
         return fail(E_FAIL);
     }
+    send_next_ = left_out ? k + 1 : k;
+    if (left_out) engine_log().log("lost the voice host for %ls twice at the same text: it is left out", voice_id_.c_str());
+    if (left_out && !more) return Outcome::Done;
     engine_log().log("lost the voice host for %ls: reconnecting", voice_id_.c_str());
     const HRESULT hr = connect();
     if (hr == S_FALSE) return Outcome::Aborted;
-    if (FAILED(hr)) return fail(hr);
-    send_next_ = from;
-    return Outcome::Done;
+    return FAILED(hr) ? fail(hr) : Outcome::Done;
 }
 
 // At the end of a Speak with requests outstanding (an abort, a failure, or requests a skip cancelled): CANCEL what is
@@ -499,7 +518,9 @@ void SpeakSession::cancel_outstanding() {
     while (clean && !(in_flight_.empty() && cancelled_.empty())) {
         const ULONGLONG now = GetTickCount64();
         proto::Frame f;
-        if (now >= deadline || client.read(f, static_cast<DWORD>(deadline - now)) != PipeStream::ReadStatus::Ok) {
+        // The deadline again as the abort: the timeout ends no read that a host left in the middle of a frame.
+        if (now >= deadline || client.read(f, static_cast<DWORD>(deadline - now), [&] { return GetTickCount64() >= deadline; }) !=
+                                   PipeStream::ReadStatus::Ok) {
             clean = false;
             break;
         }
@@ -517,6 +538,10 @@ SpeakSession::Outcome SpeakSession::execute() {
     for (const SpeakStep& step : steps_) {
         if (aborted()) return Outcome::Aborted;
         if (step.kind == SpeakStep::Kind::Silence) {
+            if (skipped_to_end_) {
+                add_bookmarks_here(step);
+                continue;
+            }
             const Flow flow = speak_silence(step);
             if (flow == Flow::Abort) return Outcome::Aborted;
             if (flow == Flow::Fail) return Outcome::Failed;
@@ -543,19 +568,24 @@ SpeakSession::Outcome SpeakSession::speak_piece(size_t k) {
     const SpeakStep& p = steps_[piece.step];
     std::vector<int16_t> pcm;
     PieceResult r = PieceResult::Lost;
-    while (r == PieceResult::Lost) {
+    bool left_out = false;   // no host got through it (recover)
+    while (r == PieceResult::Lost && !left_out) {
         pcm.clear();
         r = top_up() ? collect(piece, pcm) : PieceResult::Lost;
         if (r == PieceResult::Lost) {
-            const Outcome o = recover(k);
+            const Outcome o = recover(k, left_out);
             if (o != Outcome::Done) return o;
         }
     }
     if (r == PieceResult::Aborted || aborted()) return Outcome::Aborted;
+    if (r != PieceResult::Lost) {
+        losses_ = 0;
+        progress_ = true;
+    }
     // Keeps the window full. A send that fails here (the host left after this DONE) waits: this piece is in hand and
     // is written first; the next piece's top_up fails again and reconnects from there.
     top_up();
-    if (r != PieceResult::Ok) {   // cancelled, or a host error (logged): nothing to say, but its bookmarks fire
+    if (r != PieceResult::Ok) {   // cancelled, a host error (logged) or left out: nothing to say, but its bookmarks fire
         add_bookmarks_here(p);
         if (p.sentence_end) in_sentence_ = false;
         return Outcome::Done;
