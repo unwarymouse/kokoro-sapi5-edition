@@ -38,7 +38,12 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir={#OutputDir}
 OutputBaseFilename=KokoroTTS-Setup-{#MyAppVersion}
-Compression=lzma2/ultra64
+; Compression, measured 2026-12-18 on a busy 16-core machine (the times are rough): lzma2/max gives a 325.9 MB setup
+; in about 41 s, lzma2/ultra64 325.7 MB (0.07 % smaller) in about 69 s, and the model stored uncompressed
+; (nocompression) 351.7 MB in about 14 s. Storing the fp32 model would make the setup 8 % (26 MB) larger to save its
+; unpack at install time (Python's LZMA, a stand-in for Setup's, took about 18 s for it under that load), so it is
+; compressed. A single setup of ~326 MB needs no DiskSpanning (Inno needs that only beyond about 2 GB).
+Compression=lzma2/max
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
 WizardStyle=modern
@@ -65,18 +70,22 @@ Source: "{#StageDir}\bin\x64\KokoroSapi.dll"; DestDir: "{app}\bin\x64"; Flags: i
 Source: "{#StageDir}\bin\x86\KokoroSapi.dll"; DestDir: "{app}\bin\x86"; Flags: ignoreversion regserver 32bit restartreplace uninsrestartdelete
 ; The host's files: a host that a SAPI program starts again between the shutdown in CurStepChanged and the copy (or
 ; the uninstaller's delete) holds them, so they too are replaced or deleted at the next restart instead of failing.
-Source: "{#StageDir}\bin\KokoroSapiHost.exe"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
-Source: "{#StageDir}\bin\KokoroVoiceSettings.exe"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
-Source: "{#StageDir}\bin\onnxruntime.dll"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
-Source: "{#StageDir}\bin\onnxruntime_providers_shared.dll"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
-Source: "{#StageDir}\bin\msvcp140.dll"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
-Source: "{#StageDir}\bin\msvcp140_1.dll"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
+; What onnxruntime.dll imports (the Visual C++ runtime: nothing else staged uses it, all of this project's binaries are
+; built with the static runtime), then onnxruntime.dll, then the host: a screen reader may start a host between two
+; copies, and an old host runs with a newer runtime (it asks ONNX Runtime for its own, older API version), not the
+; other way round. Only onnxruntime.dll of ONNX Runtime: onnxruntime_providers_shared.dll serves the GPU providers.
 Source: "{#StageDir}\bin\vcruntime140.dll"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
 Source: "{#StageDir}\bin\vcruntime140_1.dll"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
-; eSpeak NG's data comes with phase 2 (the stage has none yet): skipped while it is missing.
-Source: "{#StageDir}\espeak-ng-data\*"; Excludes: "*.old"; DestDir: "{app}\espeak-ng-data"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
-; The model folder: the Kokoro model, its voices\<id>.bin, the voice catalogue (voices.json) and misaki's English
-; lexicons (lexicon\*.json), all of it recursively.
+Source: "{#StageDir}\bin\msvcp140.dll"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
+Source: "{#StageDir}\bin\msvcp140_1.dll"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
+Source: "{#StageDir}\bin\onnxruntime.dll"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
+Source: "{#StageDir}\bin\KokoroSapiHost.exe"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
+Source: "{#StageDir}\bin\KokoroVoiceSettings.exe"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
+; eSpeak NG's data (the host phonemizes with it; the English dictionary is the one patches\espeak-ng compiles).
+Source: "{#StageDir}\espeak-ng-data\*"; Excludes: "*.old"; DestDir: "{app}\espeak-ng-data"; Flags: ignoreversion recursesubdirs createallsubdirs
+; The model folder: kokoro-v1.0.onnx (the fp32 Kokoro-82M v1.0 model, 325 MB, read only by the host), its 41 voices
+; (voices\<id>.bin), the voice catalogue (voices.json, which the Settings window reads too) and misaki's English lexicons
+; (lexicon\*.json).
 Source: "{#StageDir}\model\*"; Excludes: "*.old"; DestDir: "{app}\model"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\LICENSES\*"; Excludes: "*.old"; DestDir: "{app}\LICENSES"; Flags: ignoreversion
 ; The normalization bias dictionaries (spec 3.4a); the uninstaller removes them, and the folder with {app}.

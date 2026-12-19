@@ -18,6 +18,7 @@ struct VoiceTestRequest {
     HostLocation where;            // host exe, model folder, espeak data (pipe_override / idle_seconds: self-test)
     std::string voice_id;          // UTF-8 catalogue id, sent with every SYNTH
     std::wstring text;             // spoken as typed, split into sentences with split_sentences()
+    std::string language;          // the voice's BCP-47 tag, for split_sentences ("Sr." in Spanish and Portuguese)
     float speed = 1.0f;            // kokoro_speed(speed setting, 0)
     float gain = 1.0f;             // volume boost / 100, applied with apply_gain_limited (the engine's limiter)
     int sentence_pause_ms = 200;   // silence between sentences

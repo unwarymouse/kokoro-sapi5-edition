@@ -372,6 +372,7 @@ void VoicePage::test_selected() {
     request.where.idle_seconds = ctx_->test_idle_seconds;
     request.voice_id = to_utf8(v.info.id);
     request.text = sentence;
+    request.language = v.info.language;
     request.speed = kokoro_speed(s.speed, 0);
     request.gain = static_cast<float>(s.volume_boost) / 100.0f;
     request.sentence_pause_ms = s.sentence_pause_ms;

@@ -43,7 +43,9 @@ bool is_combining_mark(wchar_t c);
 // (LF, VT, FF, CR, U+0085, U+2028, U+2029). A '.' right after a letter does not end a sentence when its
 // word (back to whitespace or the piece's start) holds no digit and either its last run of letters is a
 // single letter ("A." "U.S." "e.g." "i.e.") or its letters are Mr Mrs Ms Dr St vs etc No Prof Sr Jr Inc
-// Ltd (case-insensitive). Only a '.' ends a run of letters; apostrophes, quotes and other marks in the
+// Ltd (case-insensitive). `language` is the voice's BCP-47 tag: for Spanish and Portuguese ("es", "pt") "Sr.", "Sres."
+// and "Srs." are titles before a name ("Sr. Ruiz"), never a sentence end; for any other (or none) "Sr." is the English
+// suffix ("John Smith Sr. Then" ends a sentence). Only a '.' ends a run of letters; apostrophes, quotes and other marks in the
 // word are skipped, so "didn't." and "John's." end a sentence, as does "1990s." (a digit). Pieces are
 // trimmed of whitespace at both ends and keep trailing punctuation; whitespace-only stretches produce no
 // piece. A piece heavier than max_weight is cut after the last , ; : or dash (- U+2013 U+2014) within
@@ -53,7 +55,7 @@ bool is_combining_mark(wchar_t c);
 // the start of a character when that leaves the part one: not before a combining mark, ZWNJ, ZWJ, variation
 // selector, skin tone or tag, not right after a ZWJ, not between the two regional indicators of a flag);
 // max_weight 0 means no cutting. Every part of a cut piece but the last has sentence_end false.
-std::vector<TextSpan> split_sentences(std::wstring_view text, size_t max_weight = 200);
+std::vector<TextSpan> split_sentences(std::wstring_view text, size_t max_weight = 200, std::string_view language = {});
 
 // The early cut of a Speak's first piece (spec 3.4b C). For a piece that weighs more than `over`: the offset just
 // after the first clause mark (, ; : - U+2013 U+2014) that is not the piece's first character, that whitespace
@@ -70,7 +72,8 @@ struct QuickStartCut {
     size_t first_target = 0;    // the weight its first part aims at
     size_t min_words = 4;       // words on each side of a cut, at least
     double growth = 3.0;        // a later part aims at this many times the weight of the part before it
-    std::string language;       // the voice's BCP-47 tag: whose function words guide the cut
+    std::string language;       // the voice's BCP-47 tag: whose function words guide the cut (and, in build_steps,
+                                // whose titles split_sentences knows)
 };
 // The cut for QuickStart `level` (0, 1, 2; others count as 1) and a voice of `language`.
 QuickStartCut quick_start_cut(int level, std::string_view language);

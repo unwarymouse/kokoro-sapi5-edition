@@ -210,7 +210,7 @@ VoiceTester::Result VoiceTester::run(const VoiceTestRequest& request) {
         Playback playback(request.play, abort_, wave_mutex_, wave_);
         r.outcome = Outcome::Finished;
         bool pause_before = false;
-        for (const TextSpan& span : split_sentences(request.text)) {
+        for (const TextSpan& span : split_sentences(request.text, 200, request.language)) {
             if (aborted()) {
                 end(Outcome::Stopped, {});
                 break;

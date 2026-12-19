@@ -72,7 +72,8 @@ std::vector<SpeakStep> build_steps(const std::vector<PlanItem>& plan, size_t max
 // times its target (growth times the weight of the piece before it) is cut too, until the piece before weighs
 // max_weight / growth or more. Every part but the last of a sentence has sentence_end false; a cut not after a clause
 // mark sets kSynthJoinNext on the part before it and kSynthJoinPrev on the part after it. Only the plan's first run
-// (the text before any silence, spell-out, or change of rate or volume) is cut this way.
+// (the text before any silence, spell-out, or change of rate or volume) is cut this way. quick.language (the voice's)
+// also goes to split_sentences for every run, whatever the level ("Sr. Ruiz" is one sentence for a Spanish voice).
 std::vector<SpeakStep> build_steps(const std::vector<PlanItem>& plan, size_t max_weight, const QuickStartCut& quick);
 
 // A forward skip by sentences (SAPI's SPVES_SKIP), over a Speak's Piece steps in plan order. A sentence is the pieces

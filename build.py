@@ -50,7 +50,9 @@ ORT_ZIP = DOWNLOADS / "onnxruntime" / f"onnxruntime-win-x64-{ORT_VER}.zip"
 ORT_URL = f"https://github.com/microsoft/onnxruntime/releases/download/v{ORT_VER}/onnxruntime-win-x64-{ORT_VER}.zip"
 ORT_SHA = "aaa1d04fcf86bd31e84b90bc0cbde80e632bd0720dcc5d8ba05c4fe45c09d127"
 ORT_DIR = BUILD / f"onnxruntime-win-x64-{ORT_VER}"   # the zip's root folder, unpacked
-ORT_DLLS = ("onnxruntime.dll", "onnxruntime_providers_shared.dll")
+# What the host needs of ONNX Runtime on the CPU: onnxruntime.dll alone. onnxruntime_providers_shared.dll is only
+# loaded for the separately shipped execution providers (CUDA, TensorRT, OpenVINO, DNNL) and is not staged.
+ORT_DLLS = ("onnxruntime.dll",)
 INNO_EXE = DOWNLOADS / "innosetup" / "innosetup-6.7.3.exe"
 INNO_URL = "https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe"
 INNO_SHA = "9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732"
@@ -193,7 +195,7 @@ def cmd_fetch(args):
     if not (VENDOR / "doctest.h").exists():   # committed; a CRLF checkout of it would not match the LF hash
         download(DOCTEST_URL, VENDOR / "doctest.h", DOCTEST_SHA)
     if not (VENDOR / "json.hpp").exists():
-        sys.exit("vendor/json.hpp is missing: it is committed (nlohmann/json 3.11.3, see vendor/README.md)")
+        sys.exit("vendor/json.hpp is missing: it is committed (nlohmann/json 3.11.2, see vendor/README.md)")
     if not ISCC.exists():
         run([INNO_EXE, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/PORTABLE=1", f"/DIR={TOOLS / 'innosetup'}"])
     if not ISCC.exists():
@@ -504,6 +506,12 @@ def require_built(exe: Path) -> Path:
 
 
 def cmd_test(args):
+    if args.sapi:   # the smoke test speaks through whatever the KokoroTTS token names: it must be this build's stage
+        import winreg
+        named = [_token_install_dir(view) for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY)]
+        if not all(d and _same_path(d, STAGE) for d in named):
+            sys.exit(f"--sapi needs `python build.py register-dev` (elevated): the KokoroTTS voice token names "
+                     f"{named[0] or '(nothing)'} (64-bit view) and {named[1] or '(nothing)'} (32-bit view), not {STAGE}")
     # The Roman numeral word lists compiled into the engine must be what data/roman/lists.json says (spec 3.4c).
     run([sys.executable, ROOT / "tools" / "gen_roman_lists.py", "--check"], cwd=ROOT)
     for arch in ARCHES:

@@ -528,6 +528,19 @@ TEST_CASE("build_steps with QuickStart: short, then longer parts of one sentence
     const auto plain = build_steps({text_item(text.c_str(), 10)}, 200, 0, 20);
     REQUIRE(off.size() == plain.size());
     for (size_t i = 0; i < off.size(); ++i) CHECK(off[i].text == plain[i].text);
+    // The voice's language reaches the sentence split at every level: "Sr." is a title for a Spanish voice.
+    for (int level : {0, 1, 2}) {
+        CHECK(build_steps({text_item(L"Hola. El Sr. Ruiz est\u00e1 aqu\u00ed.", 0)}, 200, quick_start_cut(level, "es-ES")).size() == 2);
+        CHECK(build_steps({text_item(L"Ol\u00e1. O Sr. Silva est\u00e1 aqui.", 0)}, 200, quick_start_cut(level, "pt-BR")).size() == 2);
+        CHECK(build_steps({text_item(L"Hello. It was John Smith Sr. Then he left.", 0)}, 200, quick_start_cut(level, "en-US")).size() == 3);
+    }
+    // A run broken by a rate change after "Sr.": for a Spanish voice the sentence goes on into the next run.
+    const auto broken = build_steps({text_item(L"El Sr.", 0), text_item(L"Ruiz lleg\u00f3.", 7, 5)}, 200, quick_start_cut(0, "es-ES"));
+    REQUIRE(broken.size() == 2);
+    CHECK_FALSE(broken[0].sentence_end);
+    const auto broken_en = build_steps({text_item(L"John Smith Sr.", 0), text_item(L"Then he left.", 15, 5)}, 200, quick_start_cut(0, "en-US"));
+    REQUIRE(broken_en.size() == 2);
+    CHECK(broken_en[0].sentence_end);
     // A cut after a clause mark keeps the usual silence (no join flags).
     const auto clause = build_steps({text_item(L"When the download has finished, open the folder and run the installer.", 0)}, 200,
                                     quick_start_cut(1, "en-US"));

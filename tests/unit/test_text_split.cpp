@@ -43,6 +43,32 @@ TEST_CASE("abbreviations and single letters do not end a sentence") {
     CHECK(pieces_of(std::wstring(70, L'-') + L"a. then more.").size() == 1);
 }
 
+TEST_CASE("Sr. is a title in Spanish and Portuguese, an English suffix elsewhere") {
+    const auto pieces = [](std::wstring_view text, std::string_view language) {
+        std::vector<std::wstring> out;
+        for (const TextSpan& s : split_sentences(text, 200, language)) out.emplace_back(text.substr(s.offset, s.length));
+        return out;
+    };
+    // Spanish and Portuguese (any region, any case of the tag): "Sr." and its plurals stand before a name.
+    CHECK(pieces(L"El Sr. Ruiz lleg\u00f3 tarde.", "es-ES").size() == 1);
+    CHECK(pieces(L"Los Sres. Ruiz y Gil llegaron. Luego se fueron.", "es-ES").size() == 2);
+    CHECK(pieces(L"O Sr. Silva e os Srs. Costa chegaram.", "pt-BR").size() == 1);
+    CHECK(pieces(L"SR. RUIZ.", "ES").size() == 1);
+    CHECK(pieces(L"El Sr. Ruiz lleg\u00f3.", "es_MX").size() == 1);
+    // English (and no language, and the other languages): "Sr." after a name, a sentence end before a capital.
+    for (std::string_view language : {"en-US", "en-GB", "", "fr-FR", "it-IT", "hi-IN"}) {
+        CHECK(pieces(L"It was John Smith Sr. Then he left.", language) ==
+              std::vector<std::wstring>{L"It was John Smith Sr.", L"Then he left."});
+        CHECK(pieces(L"John Smith Sr. was there.", language).size() == 1);   // lower case after it: no sentence end
+    }
+    CHECK(pieces(L"El Sr. Ruiz lleg\u00f3.", "en-US").size() == 2);     // what an English voice hears in it
+    // Spanish keeps the other rules: "Jr." is still a suffix, a plain word still ends a sentence.
+    CHECK(pieces(L"Vino Juan Jr. Luego Ana.", "es-ES").size() == 2);
+    CHECK(pieces(L"Vino el se\u00f1or. Luego Ana.", "es-ES").size() == 2);
+    CHECK(pieces(L"Vino Sr. Luego.", "es").size() == 1);
+    CHECK(pieces(L"Mi amigo Asr. Luego Ana.", "es-ES").size() == 2);   // only the whole word
+}
+
 TEST_CASE("a long stretch of abbreviation dots without whitespace is split in one pass") {
     // "a." before a CJK full stop, 30,000 times and no space: every dot read the word back to the piece's start
     // (12 s for these 90,000 characters before the fix).

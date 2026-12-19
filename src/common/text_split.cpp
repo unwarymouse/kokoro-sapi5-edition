@@ -1,6 +1,7 @@
 #include "text_split.h"
 #include <windows.h>
 #include <algorithm>
+#include <cstring>
 #include <cwchar>
 #include <cwctype>
 #include <string>
@@ -65,7 +66,9 @@ bool is_opener(wchar_t c) {
 //   - or its last letter-run is a single letter ("A", "U.S", "e.g"): never a sentence end.
 // Only letters count and only a '.' ends a letter-run: apostrophes, quotes, brackets and hyphens are
 // skipped, so "didn't" and "John's" are one run each.
-bool abbreviation_before(std::wstring_view text, size_t from, size_t dot, size_t next) {
+// `title_sr`: the voice speaks Spanish or Portuguese, where "Sr." (señor, senhor) and its plurals "Sres." and "Srs."
+// are titles before a name ("Sr. Ruiz"); in every other language "Sr." is the English suffix after one.
+bool abbreviation_before(std::wstring_view text, size_t from, size_t dot, size_t next, bool title_sr) {
     static constexpr std::wstring_view kBeforeName[] = {
         L"mr", L"mrs", L"ms", L"dr", L"prof", L"st", L"no", L"vs",
         // From the normalization bias research (1.3): ranks, offices, and the shorthand of documents and addresses.
@@ -74,7 +77,8 @@ bool abbreviation_before(std::wstring_view text, size_t from, size_t dot, size_t
         L"attn", L"appt", L"mfg", L"mgmt", L"mgr", L"pkg", L"govt", L"intl", L"assn", L"est", L"misc", L"univ", L"bldg",
         L"hwy", L"pkwy", L"apt",
         // The titles of the other languages the voices speak (Spanish, Portuguese, Italian, French): "Sra. Ruiz",
-        // "Dott. Bianchi". "Sr." stays an English suffix below ("John Smith Sr. Then"), so "Sr. Ruiz" ends a sentence.
+        // "Dott. Bianchi". "Sr." is a title for a Spanish or Portuguese voice only (title_sr); for the others it is an
+        // English suffix below ("John Smith Sr. Then").
         L"sra", L"srta", L"dra", L"ud", L"uds", L"sig", L"sigg", L"dott", L"avv", L"mme", L"mlle"};
     static constexpr std::wstring_view kAfterWord[] = {
         L"corp", L"bros", L"co", L"inc", L"ltd", L"rd", L"ave", L"blvd", L"esq", L"jr", L"sr", L"etc", L"approx",
@@ -105,6 +109,7 @@ bool abbreviation_before(std::wstring_view text, size_t from, size_t dot, size_t
     if (last_run == 1 && (letters == L"am" || letters == L"pm")) return !sentence_next;   // "a.m.", "p.m."
     if (last_run == 1) return true;
     if (!whole_word) return false;
+    if (title_sr && (letters == L"sr" || letters == L"sres" || letters == L"srs")) return true;
     for (std::wstring_view abbreviation : kAfterWord)
         if (letters == abbreviation) return !sentence_next;
     for (std::wstring_view title : kBeforeName)
@@ -218,7 +223,9 @@ size_t text_weight(std::wstring_view text) {
     return total;
 }
 
-std::vector<TextSpan> split_sentences(std::wstring_view text, size_t max_weight) {
+std::vector<TextSpan> split_sentences(std::wstring_view text, size_t max_weight, std::string_view language) {
+    const std::string_view primary = language.substr(0, language.find_first_of("-_"));
+    const bool title_sr = primary.size() == 2 && (_strnicmp(primary.data(), "es", 2) == 0 || _strnicmp(primary.data(), "pt", 2) == 0);
     std::vector<TextSpan> pieces;
     const size_t n = text.size();
     size_t start = skip_spaces(text, 0);    // the current piece's first character
@@ -231,7 +238,7 @@ std::vector<TextSpan> split_sentences(std::wstring_view text, size_t max_weight)
             size_t k = j + 1;                   // past the terminators and closers that follow
             bool cjk = is_cjk_terminator(text[j]);
             for (; k < n && (is_terminator(text[k]) || is_closer(text[k])); ++k) cjk = cjk || is_cjk_terminator(text[k]);
-            if ((cjk || k == n || is_text_space(text[k])) && !(text[j] == L'.' && abbreviation_before(text, start, j, skip_spaces(text, k)))) {
+            if ((cjk || k == n || is_text_space(text[k])) && !(text[j] == L'.' && abbreviation_before(text, start, j, skip_spaces(text, k), title_sr))) {
                 add_piece(text, start, k, max_weight, pieces);
                 start = k = skip_spaces(text, k);
             }

@@ -78,13 +78,14 @@ bool needs_space(const std::wstring& run, const std::wstring& next) {
 // split_sentences sees it (a terminator or a line break): with more text after it, the split still ends it there.
 // next: the start of the text that follows the run, when it is known; an abbreviation that ends a sentence only
 // before a capital ("a.m.", "etc.") is judged by it as the unbroken text would be. Unknown (empty): a lower-case word.
-bool ends_sentence(std::wstring_view tail, std::wstring_view next) {
+// language: the voice's, as split_sentences takes it ("Sr." is a title in Spanish and Portuguese).
+bool ends_sentence(std::wstring_view tail, std::wstring_view next, std::string_view language) {
     while (!next.empty() && is_text_space(next.front())) next.remove_prefix(1);
     std::wstring probe(tail);
     probe += L' ';
     if (next.empty()) probe += L'x';
     else probe += next.substr(0, 8);
-    return split_sentences(probe, 0).size() > 1;
+    return split_sentences(probe, 0, language).size() > 1;
 }
 
 class StepBuilder {
@@ -158,7 +159,7 @@ void StepBuilder::add(const PlanItem& item) {
 // Ends the open run: its pieces, then its bookmarks. more_follows: something may come after it; following: the
 // start of the text that comes after it, when known.
 void StepBuilder::flush(bool more_follows, std::wstring_view following) {
-    std::vector<TextSpan> spans = split_sentences(text_, max_weight_);
+    std::vector<TextSpan> spans = split_sentences(text_, max_weight_, quick_.language);
     // The early cut (spec 3.4b C): only the Speak's first piece, the one the listener waits for.
     const bool no_piece_yet = std::none_of(steps_.begin(), steps_.end(),
                                            [](const SpeakStep& s) { return s.kind == SpeakStep::Kind::Piece; });
@@ -174,7 +175,7 @@ void StepBuilder::flush(bool more_follows, std::wstring_view following) {
     }
     if (ramping_ && no_piece_yet && !spans.empty()) ramp(spans);
     if (no_piece_yet && !spans.empty()) ramping_ = false;   // only the plan's first run
-    if (more_follows && !spans.empty() && !ends_sentence(std::wstring_view(text_).substr(spans.back().offset), following))
+    if (more_follows && !spans.empty() && !ends_sentence(std::wstring_view(text_).substr(spans.back().offset), following, quick_.language))
         spans.back().sentence_end = false;
     const size_t first = steps_.size();
     size_t seg = 0;   // spans and segments_ both rise: each span starts its search where the last one left off

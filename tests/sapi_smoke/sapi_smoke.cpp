@@ -92,7 +92,7 @@ static bool wav_info(const std::wstring& path, WavInfo& out) {
 
 static bool speak_to_wav(ISpVoice* voice, const wchar_t* text, const std::wstring& path, WavInfo& info) {
     CComPtr<ISpStream> stream;
-    CSpStreamFormat fmt; fmt.AssignFormat(SPSF_22kHz16BitMono);
+    CSpStreamFormat fmt; fmt.AssignFormat(SPSF_24kHz16BitMono);   // the engine's own format: SAPI converts nothing
     if (FAILED(SPBindToFile(path.c_str(), SPFM_CREATE_ALWAYS, &stream, &fmt.FormatId(), fmt.WaveFormatExPtr()))) return false;
     if (FAILED(voice->SetOutput(stream, TRUE))) return false;
     const HRESULT hr = voice->Speak(text, SPF_DEFAULT, nullptr);
