@@ -199,6 +199,23 @@ TEST_CASE("a lone a is the letter, before a word the article") {
   CHECK(g2p.phonemize("a dog", false, none).starts_with("\u0250 "));
 }
 
+// The engine cuts the text at a line break, at a change of rate or volume and, without a clause mark, every 200 characters:
+// a piece may end in the article of a noun that the next piece starts with.
+TEST_CASE("an a at the end of a piece of a longer sentence stays the article") {
+  EnglishG2P g2p;
+  std::string err;
+  REQUIRE_MESSAGE(g2p.load(g2ptest::misaki_dir(), err), err);
+  const WordFallback none = [](std::string_view, bool) { return std::string(); };
+  for (const char* text : {"It was a", "including the warranties of fitness for a", "FITNESS FOR A"}) {
+    CAPTURE(text);
+    CHECK(g2p.phonemize(text, false, none).ends_with(" \u0250"));
+  }
+  for (const char* text : {"A", "Plan A", "the letter a", "vitamin a.", "(see part a)"}) {
+    CAPTURE(text);
+    CHECK(g2p.phonemize(text, false, none).find("\u02C8A") != std::string::npos);
+  }
+}
+
 TEST_CASE("thread safety: concurrent phonemize gives identical results") {
   const auto& g = g2ptest::g2p();
   const auto& fb = g2ptest::fake_fallback();
