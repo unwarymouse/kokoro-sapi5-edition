@@ -24,7 +24,7 @@ std::wstring lexicon_path();                                                    
 // update of the default list reaches users who never edited theirs.
 bool load_lexicon(const std::wstring& path, TextRules& out, std::string& error);
 // Writes the default censor list out when censor_words is empty, so the user sees and can edit it; UTF-8, indented.
-bool save_lexicon(const std::wstring& path, const TextRules& rules, std::string& error);   // creates folders; writes .tmp then MoveFileEx-replaces; an unreadable old file is kept as .bak
+bool save_lexicon(const std::wstring& path, const TextRules& rules, std::string& error);   // creates folders; writes .tmp then MoveFileEx-replaces; an unreadable old file is kept as .bak, and when that fails nothing is replaced
 // Re-reads the file when its last-write time changes (one GetFileAttributesEx per call); one per engine instance.
 // A file that appears or disappears counts as a change (no file: the defaults). A malformed file keeps the rules in
 // use and sets `problem` once, at the call that finds it, for the caller to log; one that another program holds open is

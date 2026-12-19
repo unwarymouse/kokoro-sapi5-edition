@@ -352,3 +352,33 @@ TEST_CASE("save_lexicon keeps a file it cannot read as .bak") {
     CHECK_FALSE(file_exists(path + L".bak"));   // a good file needs no copy
     DeleteFileW(path.c_str());
 }
+
+TEST_CASE("save_lexicon does not replace a file it cannot read when no .bak can be kept") {
+    const std::wstring path = test_lexicon_path(), bak = path + L".bak";
+    const std::string broken = "{ \"replacements\": [ , ] }";
+    const auto refused = [&] {
+        std::string err;
+        CHECK_FALSE(save_lexicon(path, custom_rules(), err));
+        CHECK(err.find(".bak") != std::string::npos);
+        std::ifstream in(path, std::ios::binary);
+        CHECK(std::string(std::istreambuf_iterator<char>(in), {}) == broken);
+        CHECK_FALSE(file_exists(path + L".tmp"));
+    };
+    write_all(path, broken);
+    write_all(bak, "read-only");
+    SetFileAttributesW(bak.c_str(), FILE_ATTRIBUTE_READONLY);
+    refused();
+    SetFileAttributesW(bak.c_str(), FILE_ATTRIBUTE_NORMAL);
+    const HANDLE held = CreateFileW(bak.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    refused();
+    CloseHandle(held);
+    DeleteFileW(bak.c_str());
+    CreateDirectoryW(bak.c_str(), nullptr);
+    refused();
+    RemoveDirectoryW(bak.c_str());
+    std::string err;
+    CHECK_MESSAGE(save_lexicon(path, custom_rules(), err), err);
+    CHECK(file_exists(bak));
+    DeleteFileW(bak.c_str());
+    DeleteFileW(path.c_str());
+}
