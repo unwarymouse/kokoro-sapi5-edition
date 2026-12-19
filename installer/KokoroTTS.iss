@@ -228,8 +228,12 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if CurUninstallStep = usUninstall then
+  if CurUninstallStep = usUninstall then begin
+    { SetupMutex is Setup's alone. A screen reader starts a host again while its files are deleted one by one: without
+      the mutex that host tells the user that Kokoro TTS is damaged and Setup should repair it. }
+    CreateMutex('Global\KokoroTTS.SAPI.Setup');
     CloseSettingsWindow();
+  end;
   if CurUninstallStep = usPostUninstall then   { the hosts are stopped by now }
     AskAboutAddedVoices();
 end;
