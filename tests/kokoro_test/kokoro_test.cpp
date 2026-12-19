@@ -671,6 +671,29 @@ TEST_CASE("a text of more than 510 tokens runs as several inferences") {
     CHECK(seconds / static_cast<double>(code_points(text)) >= 0.03);
 }
 
+TEST_CASE("punctuation left over after a cut of a long text is not rendered") {
+    // Spanish comes as one chunk; this one is cut in its last run of exclamation marks
+    std::string error;
+    const auto tokens = [&](const std::string& text) {
+        std::vector<std::string> chunks;
+        REQUIRE_MESSAGE(english_g2p().phonemes(voice_info("ef_dora"), text, chunks, error), error);
+        REQUIRE(chunks.size() == 1);
+        return tokenize(chunks[0]);
+    };
+    std::string text = "pan";
+    while (tokens(text).size() < 480) text += " pan";
+    while (tokens(text).size() < kMaxPhonemeTokens) text += "!";
+    const std::string longer = text + "!!!!";
+    const auto pieces = split_tokens(tokens(longer));
+    REQUIRE(pieces.size() == 2);
+    REQUIRE(std::all_of(pieces[1].begin(), pieces[1].end(), is_pause_token));
+    const Rendered whole = render("ef_dora", text), cut = render("ef_dora", longer);
+    REQUIRE_MESSAGE(whole.status == proto::kDoneOk, whole.error);
+    REQUIRE_MESSAGE(cut.status == proto::kDoneOk, cut.error);
+    std::printf("  %zu samples, with the rest %zu\n", whole.pcm.size(), cut.pcm.size());
+    CHECK(cut.pcm.size() == whole.pcm.size());
+}
+
 TEST_CASE("cancel ends a long synthesis quickly, and the next one runs") {
     const std::string text =
         "this single sentence goes on and on without any comma or full stop so that the voice model has to render every "
