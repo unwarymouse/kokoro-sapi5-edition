@@ -813,6 +813,11 @@ def cmd_unregister_dev(args):
             rc = subprocess.call([exe, "/u", "/s", str(path)])
             if rc != 0:
                 sys.exit(f"{exe} /u {path} failed with {rc} (an elevated prompt is needed): the COM class may still be registered")
+    # A host started through the dev registration idles for ten minutes on the user's pipe; an installed Kokoro TTS
+    # would refuse it ("another program answered on the voice pipe") until then, so stop it now.
+    host = STAGE / "bin" / "KokoroSapiHost.exe"
+    if host.exists():
+        subprocess.call([str(host), "--shutdown-all"])
     print("dev registration removed")
 
 
