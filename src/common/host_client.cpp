@@ -115,6 +115,12 @@ Answer who_answered(HANDLE pipe, const std::wstring& host_exe, PipeServer& serve
 // A host that exits 0 found the pipe name taken. If no pipe shows up this long after that exit, the owner left
 // too (an idle exit racing this connect) and connect() starts one more host.
 constexpr ULONGLONG kRespawnAfterMs = 500;
+
+// A host that dies (a crash, a kill) closes its pipe handles one by one: a client that lost it mid-synthesis and
+// connects again at once can still open another instance, and then finds it closed or cannot name its process any more.
+// So many times in one connect that is tried again, after a moment each.
+constexpr int kDyingHostRetries = 3;
+constexpr DWORD kDyingHostRetryMs = 50;
 } // namespace
 
 std::wstring process_image(HANDLE process) {
@@ -188,7 +194,7 @@ HostClient::ConnectResult HostClient::connect(const HostLocation& where, DWORD t
     OwnedProcess spawned;
     int spawns = 0;              // hosts this call started: the first, and at most one more after a 0 exit
     ULONGLONG respawn_at = 0;    // when that one more host is due (0: none planned)
-    int closed_retries = 0;
+    int dying_retries = 0;       // kDyingHostRetries
     for (;;) {
         HANDLE h = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
                                FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
@@ -197,6 +203,11 @@ HostClient::ConnectResult HostClient::connect(const HostLocation& where, DWORD t
             const Answer answer = who_answered(h, where.host_exe, server);
             if (answer == Answer::Other) {
                 CloseHandle(h);
+                if (server.image.empty() && dying_retries++ < kDyingHostRetries) {
+                    Sleep(kDyingHostRetryMs);
+                    if (should_abort && should_abort()) return ConnectResult::Aborted;
+                    continue;
+                }
                 // The engine logs this message (sapi.log); the settings window shows it.
                 error = L"another program answered on the voice pipe (process " + std::to_wstring(server.pid) + L", " +
                         (server.image.empty() ? std::wstring(L"image unknown") : server.image) + L")";
@@ -235,7 +246,8 @@ HostClient::ConnectResult HostClient::connect(const HostLocation& where, DWORD t
                 }
             }
             close();
-            if (++closed_retries > 1) { error = L"the voice host closed the connection"; return ConnectResult::HostFailed; }
+            if (dying_retries++ >= kDyingHostRetries) { error = L"the voice host closed the connection"; return ConnectResult::HostFailed; }
+            Sleep(kDyingHostRetryMs);
         } else {
             const DWORD err = GetLastError();
             if (err == ERROR_PIPE_BUSY) {
