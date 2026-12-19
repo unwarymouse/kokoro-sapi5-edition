@@ -1,0 +1,18 @@
+TranslateWord2 reads the phoneme table number after a phonSWITCH without checking for the end of the string. When a
+dictionary text replacement leaves a lone phonSWITCH (Hindi U+2626; 20 French emoji such as U+26BD, U+1F4F8, U+1F913),
+it went on past the terminator into phonemes of an earlier word, with phoneme table 0: a NULL phoneme and an access
+violation in MakePhonemeList, or the rest of the clause said as schwas.
+Applied by `python build.py espeak` to the unpacked source (third_party/espeak-ng-src) before it is built.
+
+diff --git a/src/libespeak-ng/translate.c b/src/libespeak-ng/translate.c
+--- a/src/libespeak-ng/translate.c
++++ b/src/libespeak-ng/translate.c
+@@ -562,6 +562,8 @@
+ 		}
+ 
+ 		if (ph_code == phonSWITCH) {
++			if (*p == 0)
++				break; // no phoneme table number: what follows the terminator is left from an earlier word
+ 			ph_list2[n_ph_list2].phcode = ph_code;
+ 			ph_list2[n_ph_list2].stresslevel = 0;
+ 			ph_list2[n_ph_list2].sourceix = 0;

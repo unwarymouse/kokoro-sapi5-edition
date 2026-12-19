@@ -61,7 +61,7 @@ DOCTEST_URL = "https://raw.githubusercontent.com/doctest/doctest/v2.4.11/doctest
 DOCTEST_SHA = "44faa038e9c3f9728efbda143748d01124ea0a27f4bf78f35a15d8fab2e039fb"   # the LF file, as committed
 # eSpeak NG at the commit Piper's libpiper pinned (the one patches/espeak-ng and the English dictionary checks below were
 # made against): GitHub's source archive of that commit. `build.py espeak` unpacks it into ESPEAK_SRC, applies the
-# source patches of patches/espeak-ng (0002: the IPA output of 1.52.0 back), builds it in ESPEAK_BUILD and puts what
+# source patches of patches/espeak-ng (0002: the IPA output of 1.52.0 back; 0003: an emoji crash), builds it in ESPEAK_BUILD and puts what
 # the host needs into ESPEAK_DIR.
 ESPEAK_COMMIT = "212928b394a96e8fd2096616bfd54e17845c48f6"
 ESPEAK_ZIP = DOWNLOADS / "espeak-ng" / f"espeak-ng-{ESPEAK_COMMIT}.zip"

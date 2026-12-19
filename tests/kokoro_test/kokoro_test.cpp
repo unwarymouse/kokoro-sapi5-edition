@@ -293,6 +293,18 @@ TEST_CASE("a word made of many prefixes does not overrun eSpeak NG's buffers") {
     }
 }
 
+// Their dictionary replacement ends in a language switch without its number: eSpeak NG read on past the end (patch 0003).
+TEST_CASE("emoji whose replacement ends in a language switch") {
+    require_espeak();
+    std::string got, rest, error;
+    CHECK(espeak_g2p("\u261d, \u2626", "hi", got, error));   // an access violation
+    REQUIRE(espeak_g2p("merci beaucoup", "fr-fr", rest, error));
+    REQUIRE(!rest.empty());
+    REQUIRE(espeak_g2p("Cool \U0001F192 merci beaucoup", "fr-fr", got, error));
+    CAPTURE(got);
+    CHECK(got.ends_with(rest));
+}
+
 // To eSpeak NG U+0000 ends a text and U+0001 starts a command: "B1" had it name every punctuation mark of every later text.
 TEST_CASE("control characters in a text are no commands to eSpeak NG") {
     require_espeak();

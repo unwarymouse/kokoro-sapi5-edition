@@ -56,6 +56,7 @@ public:
     const VoiceCatalogue& current(const std::wstring& path, std::string& problem);
 private:
     std::wstring path_; VoiceCatalogue catalogue_; unsigned long long last_write_ = 0; bool seen_ = false;
+    bool unopened_ = false;   // the file was there and could not be opened: tried again at each call
 };
 
 } // namespace kokoro_sapi

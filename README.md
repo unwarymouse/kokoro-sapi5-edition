@@ -27,7 +27,7 @@ You need:
 
 Nothing else has to be installed first.
 
-1. Download `KokoroTTS-Setup-1.0.1.exe`.
+1. Download `KokoroTTS-Setup-1.0.2.exe`.
 2. Run it. When Windows asks whether the app may make changes to your device, answer Yes: the voice is
    installed for everyone who uses the computer.
 3. Click Next on each page. On the licence page, choose "I accept the agreement" first. The suggested folder,

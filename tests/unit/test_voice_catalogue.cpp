@@ -148,3 +148,25 @@ TEST_CASE("the cache re-reads a changed file and keeps the last good catalogue")
     CHECK(problem.empty());
     std::filesystem::remove_all(dir);
 }
+
+TEST_CASE("a changed catalogue that is held open is read once it is free") {
+    const auto dir = std::filesystem::temp_directory_path() / L"kokoro_sapi_tests" / L"catalogue_held";
+    std::filesystem::create_directories(dir);
+    const std::wstring path = (dir / L"voices.json").wstring();
+    std::filesystem::copy_file(shipped(), path, std::filesystem::copy_options::overwrite_existing);
+    VoiceCatalogueCache cache;
+    std::string problem;
+    CHECK(cache.current(path, problem).voices.size() == 41);
+    { std::ofstream(path, std::ios::binary) << R"({"voices":[{"id":"af_sky","name":"Sky","language":"en-US","espeak":"en-us","gender":"female"}]})"; }
+    std::filesystem::last_write_time(path, std::filesystem::last_write_time(path) + std::chrono::seconds(4));
+    const HANDLE held = CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    REQUIRE(held != INVALID_HANDLE_VALUE);
+    CHECK(cache.current(path, problem).voices.size() == 41);
+    CHECK_FALSE(problem.empty());
+    problem.clear();
+    CHECK(cache.current(path, problem).voices.size() == 41);
+    CHECK(problem.empty());   // said once
+    CloseHandle(held);
+    CHECK(cache.current(path, problem).voices.size() == 1);
+    std::filesystem::remove_all(dir);
+}

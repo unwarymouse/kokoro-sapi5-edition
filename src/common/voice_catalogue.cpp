@@ -85,9 +85,12 @@ bool parse_voice_catalogue(std::string_view text, VoiceCatalogue& out, std::stri
     }
 }
 
-bool load_voice_catalogue(const std::wstring& path, VoiceCatalogue& out, std::string& error) {
+namespace {
+// load_voice_catalogue; `opened` is false when the file could not even be opened.
+bool load_file(const std::wstring& path, VoiceCatalogue& out, std::string& error, bool& opened) {
     std::ifstream in(path, std::ios::binary);
-    if (!in) { error = "cannot open " + to_utf8(path); return false; }
+    opened = static_cast<bool>(in);
+    if (!opened) { error = "cannot open " + to_utf8(path); return false; }
     std::string text;
     char buffer[16384];
     while (in.read(buffer, sizeof buffer) || in.gcount() > 0) {
@@ -100,6 +103,12 @@ bool load_voice_catalogue(const std::wstring& path, VoiceCatalogue& out, std::st
     }
     return true;
 }
+} // namespace
+
+bool load_voice_catalogue(const std::wstring& path, VoiceCatalogue& out, std::string& error) {
+    bool opened = false;
+    return load_file(path, out, error, opened);
+}
 
 const VoiceCatalogue& VoiceCatalogueCache::current(const std::wstring& path, std::string& problem) {
     WIN32_FILE_ATTRIBUTE_DATA data{};
@@ -107,17 +116,18 @@ const VoiceCatalogue& VoiceCatalogueCache::current(const std::wstring& path, std
     if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) && !(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
         stamp = (static_cast<unsigned long long>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
     const bool known = seen_ && stamp == last_write_ && path == path_;
-    // A catalogue still empty is tried again at each call: nothing can speak without one, and whatever kept the file from
-    // being opened (another program holding it) may pass without its last-write time changing.
-    if (known && (stamp == 0 || !catalogue_.empty())) return catalogue_;
+    // Whatever kept the file from being opened (another program holding it) may pass without its last-write time changing.
+    if (known && (stamp == 0 || !(unopened_ || catalogue_.empty()))) return catalogue_;
     if (path != path_) catalogue_ = VoiceCatalogue{};   // another install folder: nothing of the old one applies
     seen_ = true;
     path_ = path;
     last_write_ = stamp;
     VoiceCatalogue fresh;
     std::string error;
-    if (load_voice_catalogue(path, fresh, error)) catalogue_ = std::move(fresh);
+    bool opened = false;
+    if (load_file(path, fresh, error, opened)) catalogue_ = std::move(fresh);
     else if (!known) problem = error;
+    unopened_ = !opened;
     return catalogue_;
 }
 

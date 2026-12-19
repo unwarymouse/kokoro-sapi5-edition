@@ -55,7 +55,7 @@ target_include_directories(kokoro_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
 # kokoro_g2p_en: the English lexicon G2P (src/g2p_en); public because g2p.h holds its EnglishG2P.
 target_link_libraries(kokoro_backend PUBLIC kokoro_common kokoro_g2p_en PRIVATE espeak_ng)
 
-add_executable(KokoroSapiHost main.cpp server.cpp)
+add_executable(KokoroSapiHost main.cpp server.cpp host.manifest)
 target_link_libraries(KokoroSapiHost PRIVATE kokoro_backend)
 target_link_options(KokoroSapiHost PRIVATE /SUBSYSTEM:CONSOLE)
 
