@@ -128,12 +128,12 @@ TEST_CASE("foreign scripts: the other listed scripts, and the ones eSpeak NG rea
 TEST_CASE("foreign scripts through apply_text_rules: the order, English voices, the switch") {
     TextRules rules;
     CHECK(TextRules{}.foreign_scripts);
-    // the number rule reads "01" and the digit of U+2162
-    CHECK(apply_text_rules(kReport, rules, true) == L"one - Valis III(Japanese letters three)-Grames(Japanese letters).ogg");
-    CHECK(apply_text_rules(L"Chapter Ⅳ", rules, true) == L"Chapter four");               // the number rule reads the digits
+    // the number rule reads "01" digit by digit (a leading zero); the G2P reads the digit of U+2162
+    CHECK(apply_text_rules(kReport, rules, true) == L"zero one - Valis III(Japanese letters 3)-Grames(Japanese letters).ogg");
+    CHECK(apply_text_rules(L"Chapter Ⅳ", rules, true) == L"Chapter 4");                  // the G2P reads the digit
     CHECK(apply_text_rules(kReport, rules, false) == kReport);                                 // a voice that is not English
     rules.foreign_scripts = false;
-    CHECK(apply_text_rules(kReport, rules, true) == std::wstring(L"one") + (kReport + 2));   // only the number rule
+    CHECK(apply_text_rules(kReport, rules, true) == std::wstring(L"zero one") + (kReport + 2));   // only the number rule
     rules.foreign_scripts = true;
     rules.replacements.push_back({L"ヴァリス", L"Valis", false});              // the user's replacement comes first
     CHECK(apply_text_rules(L"(ヴァリス)-(グラメス)", rules, true) == L"(Valis)-(Japanese letters)");

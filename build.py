@@ -6,7 +6,7 @@
     python build.py espeak [--force]       third_party/espeak-ng: eSpeak NG built from the pinned source (static, /MT, x64) and
                                            its espeak-ng-data, the English dictionary compiled with patches/espeak-ng
     python build.py build [--debug]        configure + build build/x64 and build/x86 (Ninja + MSVC from Visual Studio); lays out
-                                           build/model (the model and voices, hard-linked) for the tests
+                                           build/model (the model, voices and lexicons, hard-linked) for the tests
     python build.py test [--sapi]          unit tests (x64 + x86), the host test and the settings self-test (dark, then light);
                                            --sapi adds the SAPI smoke (after register-dev)
     python build.py stage                  dist/stage in the install layout
@@ -20,7 +20,7 @@
     python build.py all                    espeak (when needed), build, test, stage, source-zip, installer
 
 Phase 2: the host synthesizes with Kokoro (ONNX Runtime + eSpeak NG); `--backend stub` keeps phase 1's silence for the
-fast deterministic tests. English uses eSpeak NG alone until the lexicon G2P (src/g2p_en) is merged.
+fast deterministic tests. English goes through misaki's lexicons (src/g2p_en) with eSpeak NG for unknown words.
 """
 from __future__ import annotations
 
@@ -95,6 +95,8 @@ ESPEAK_CMAKE_OPTIONS = (
 KOKORO_PINS = ROOT / "data" / "kokoro_downloads.json"
 KOKORO_DL = DOWNLOADS / "kokoro"
 MODEL_FILE = "kokoro-v1.0.onnx"           # voice_catalogue.h kModelFileName
+# misaki's English lexicons (downloads/kokoro/misaki), laid out as <model>/lexicon/<name> (src/host/g2p.h)
+LEXICON_FILES = ("us_gold.json", "us_silver.json", "gb_gold.json", "gb_silver.json")
 TEST_MODEL = BUILD / "model"              # the model folder the tests use: hard links into downloads/kokoro
 SAMPLES = BUILD / "samples"
 
@@ -217,7 +219,8 @@ def require_kokoro():
     """Exits with what to do unless the model, the catalogue's voices and config.json are in downloads/kokoro (by
     size: the hashes are checked by fetch, and hashing 325 MB on every build would cost seconds)."""
     pins = {p["path"]: p for p in kokoro_pins()}
-    needed = [MODEL_FILE, "config.json"] + [f"voices/{v['id']}.bin" for v in catalogue_voices()]
+    needed = [MODEL_FILE, "config.json"] + [f"voices/{v['id']}.bin" for v in catalogue_voices()] + \
+             [f"misaki/{f}" for f in LEXICON_FILES]
     for path in needed:
         f = KOKORO_DL / path
         if path not in pins:
@@ -247,12 +250,15 @@ def link_or_copy(src: Path, dest: Path):
 
 
 def lay_out_model(dest: Path):
-    """dest/<model>, dest/voices/<id>.bin for every voice of the catalogue, and dest/voices.json: what the host's
-    --model-dir names. The model and the voices are hard links into downloads/kokoro where the volume allows."""
+    """dest/<model>, dest/voices/<id>.bin for every voice of the catalogue, dest/lexicon/<misaki lexicon>.json and
+    dest/voices.json: what the host's --model-dir names. The model, the voices and the lexicons are hard links into
+    downloads/kokoro where the volume allows."""
     require_kokoro()
     link_or_copy(KOKORO_DL / MODEL_FILE, dest / MODEL_FILE)
     for v in catalogue_voices():
         link_or_copy(KOKORO_DL / "voices" / f"{v['id']}.bin", dest / "voices" / f"{v['id']}.bin")
+    for f in LEXICON_FILES:
+        link_or_copy(KOKORO_DL / "misaki" / f, dest / "lexicon" / f)
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copy2(CATALOGUE, dest / CATALOGUE.name)
 
@@ -507,6 +513,10 @@ def cmd_test(args):
     require_espeak()
     lay_out_model(TEST_MODEL)
     espeak_data = ESPEAK_DIR / "espeak-ng-data"
+    # The English G2P library on its own, against the misaki reference (lexicons from downloads/kokoro/misaki, the
+    # default it is built with); its report file goes beside it, not into the source tree.
+    g2p_tests = BUILD / "x64" / "tests" / "g2p_en_test"
+    run([require_built(g2p_tests / "g2p_en_test.exe")], cwd=g2p_tests)
     run([require_built(BUILD / "x64" / "tests" / "kokoro_test.exe"), "--model-dir", TEST_MODEL, "--espeak-data", espeak_data],
         cwd=ROOT)
     host_test = require_built(BUILD / "x64" / "tests" / "host_test.exe")
@@ -529,6 +539,14 @@ def cmd_test(args):
         if rc != 0:
             sys.exit(f"KokoroVoiceSettings --selftest ({run_name}) failed with {rc}")
         print(f"settings self-test passed ({run_name})")
+    # A picture of each tab in each theme, for people to look at (the self-test checked the painting).
+    shots = BUILD / "screenshots"
+    for theme in ("dark", "light"):
+        rc = subprocess.call([str(settings_exe), "--screenshot", str(shots), "--install-dir", str(STAGE),
+                              "--settings-key", r"Software\Kokoro TTS Test\SAPI", "--theme", theme], timeout=60)
+        if rc != 0:
+            sys.exit(f"KokoroVoiceSettings --screenshot ({theme}) failed with {rc}")
+    print(f"settings screenshots in {shots}")
     if args.sapi:
         for arch in ARCHES:
             run([BUILD / arch / "tests" / "sapi_smoke.exe"], cwd=ROOT)
@@ -570,10 +588,11 @@ def _retire_on_error(func, path, exc_info):
 
 
 def stage_problem() -> str | None:
-    """None when dist/stage holds the model, every voice of the catalogue and the eSpeak NG data of third_party/espeak-ng
+    """None when dist/stage holds the model, every voice of the catalogue, the English lexicons and the eSpeak NG data of third_party/espeak-ng
     (its English dictionary the patched one); else what is missing or differs."""
     model = STAGE / "model"
-    for f in [MODEL_FILE, CATALOGUE.name] + [f"voices/{v['id']}.bin" for v in catalogue_voices()]:
+    for f in [MODEL_FILE, CATALOGUE.name] + [f"voices/{v['id']}.bin" for v in catalogue_voices()] + \
+             [f"lexicon/{f}" for f in LEXICON_FILES]:
         if not (model / f).is_file():
             return f"model/{f} is missing"
     if (model / MODEL_FILE).stat().st_size != (KOKORO_DL / MODEL_FILE).stat().st_size:

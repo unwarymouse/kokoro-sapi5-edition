@@ -58,10 +58,10 @@ TEST_CASE("censor") {
     CHECK(apply_censor(L"oh shit", default_censor_words(), L"bleep") == L"oh bleep");
 }
 TEST_CASE("apply_text_rules order and the English gate") {
-    TextRules rules; rules.replacements = {{L"ninety nine", L"many", true}};
-    CHECK(apply_text_rules(L"Visit https://x.y and count 99", rules, true) == L"Visit link to x dot y and count ninety nine");   // numbers run after replacements
-    CHECK(apply_text_rules(L"count 99", rules, false) == L"count 99");                                                           // non-English voice: numbers untouched
-    rules.numbers = false; CHECK(apply_text_rules(L"count 4435", rules, true) == L"count 4435");
+    TextRules rules; rules.replacements = {{L"minus", L"less", true}};
+    CHECK(apply_text_rules(L"Visit https://x.y and count -99", rules, true) == L"Visit link to x dot y and count minus 99");   // numbers run after replacements
+    CHECK(apply_text_rules(L"count -99 007", rules, false) == L"count -99 007");                                                 // non-English voice: numbers untouched
+    rules.numbers = false; CHECK(apply_text_rules(L"count 555-4435", rules, true) == L"count 555-4435");
     rules.censor_enabled = false; CHECK(apply_text_rules(L"oh shit", rules, true) == L"oh shit");
 }
 // Spec 3.4a normalization bias (1.3, Task 16): its place in the order. The user's replacements come first, so their own
@@ -70,8 +70,8 @@ TEST_CASE("apply_text_rules: the bias runs after the user's replacements and bef
     BiasDictionary d; std::string err;
     REQUIRE(parse_bias(R"({"name":"t","title":"T","version":1,"terms":[{"from":"BP","to":"blood pressure"},{"from":"NVDA","to":"N V D A"}],"units":{"mg":["milligram","milligrams"]},"patterns":[]})", d, &err));
     TextRules rules; rules.replacements = {{L"NVDA", L"en vee dee ay", true}};
-    CHECK(apply_text_rules(L"BP 120 and NVDA and 5mg", rules, true, nullptr, &d) == L"blood pressure one twenty and en vee dee ay and five milligrams");
-    CHECK(apply_text_rules(L"BP 120", rules, true, nullptr, nullptr) == L"BP one twenty");
+    CHECK(apply_text_rules(L"BP 120 and NVDA and 5mg", rules, true, nullptr, &d) == L"blood pressure 120 and en vee dee ay and 5 milligrams");
+    CHECK(apply_text_rules(L"BP 120", rules, true, nullptr, nullptr) == L"BP 120");
 }
 // The dictionaries are English (review I2): like the number rule, the bias is for English voices only, so a French or
 // German voice keeps reading "5 km" and "btw" its own way.
@@ -80,7 +80,7 @@ TEST_CASE("apply_text_rules: a voice that is not English gets no bias") {
     REQUIRE(parse_bias(R"({"name":"t","title":"T","version":1,"terms":[{"from":"BP","to":"blood pressure"},{"from":"btw","to":"by the way"}],"units":{"km":["kilometre","kilometres"]},"patterns":[]})", d, &err));
     TextRules rules;
     CHECK(apply_text_rules(L"BP 120, btw 5 km", rules, false, nullptr, &d) == L"BP 120, btw 5 km");
-    CHECK(apply_text_rules(L"BP 120, btw 5 km", rules, true, nullptr, &d) == L"blood pressure one twenty, by the way five kilometres");
+    CHECK(apply_text_rules(L"BP 120, btw 5 km", rules, true, nullptr, &d) == L"blood pressure 120, by the way 5 kilometres");
 }
 TEST_CASE("apply_text_rules: what the bias says goes through the swear filter, the long-word rule and the number rule") {
     BiasDictionary d; std::string err;
@@ -89,7 +89,7 @@ TEST_CASE("apply_text_rules: what the bias says goes through the swear filter, t
     TextRules rules;
     CHECK(apply_text_rules(L"BS and XYZ!", rules, true, nullptr, &d) == L"bleep and !");      // filtered, then skipped
     CHECK(apply_text_rules(L"go zzzzzz now", rules, true, nullptr, &d) == L"go snoring now");  // the letter rule ran first: "zzz"
-    CHECK(apply_text_rules(L"0600 HRS, 1 mg", rules, true, nullptr, &d) == L"zero six hundred hours, one milligram");
+    CHECK(apply_text_rules(L"0600 HRS, 1 mg, 555-0123", rules, true, nullptr, &d) == L"zero six hundred hours, 1 milligram, five five five-zero one two three");
     CHECK(apply_text_rules(L"0600, 5mg", rules, false, nullptr, &d) == L"0600, 5mg");   // a voice that is not English: no bias, as no number rule
     rules.censor_enabled = false;
     rules.long_words = false;
@@ -199,6 +199,58 @@ TEST_CASE("replacements: empty from ignored, each source span once, longest firs
     CHECK(apply_replacements(L"aaa", {{L"a", L"aa", false}}) == L"aaaaaa");
     CHECK(apply_replacements(L"New York, new york", {{L"york", L"Y", true}, {L"new york", L"N Y", true}}) == L"N Y, N Y");
 }
+// NumberStyle::g2p, the rule for Kokoro's English (misaki reads the rest itself, better: see text_rules.h).
+TEST_CASE("rewrite_numbers for the English G2P writes out only what the G2P misreads") {
+    const auto g2p = [](const wchar_t* t) { return rewrite_numbers(t, NumberStyle::g2p); };
+    // left to the G2P: amounts, years, thousands, decimals, ordinals, ranges, times
+    for (const wchar_t* t : {L"It costs $5.20.", L"born in 1999", L"8,000,000 people", L"pi is 3.14159", L"the 3rd time",
+                             L"pages 10-20", L"at 10:30", L"Room 101", L"call 12345", L"0.5 cups", L"on 2026-10-31", L"x86",
+                             L"1.2.3", L"3,14"})
+        CHECK(g2p(t) == t);
+    // phone numbers: a chain with a group of 4 or more digits, digit by digit
+    CHECK(g2p(L"Call 555-1234.") == L"Call five five five-one two three four.");
+    CHECK(g2p(L"1-800-555-0199") == L"one-eight zero zero-five five five-zero one nine nine");
+    // a leading zero, digit by digit; not a decimal or a thousands form
+    CHECK(g2p(L"Agent 007") == L"Agent zero zero seven");
+    CHECK(g2p(L"track 01 of 12") == L"track zero one of 12");
+    CHECK(g2p(L"0,500") == L"0,500");
+    // the minus sign the rule reads, the number as written
+    CHECK(g2p(L"It was -5 degrees") == L"It was minus 5 degrees");
+    CHECK(g2p(L"(-3.5)") == L"(minus 3.5)");
+    CHECK(g2p(L"-007") == L"minus zero zero seven");
+    CHECK(g2p(L"5-3") == L"5-3");
+    CHECK(g2p(L"a-5") == L"a-5");
+    // the default style is the full one
+    CHECK(rewrite_numbers(L"born in 1999") == L"born in one nine nine nine");
+}
+
+// The default list is English: a voice of another language filters only a list of the user's own.
+TEST_CASE("text rules: the default swear list only for English voices, a custom one for every voice") {
+    TextRules rules;
+    CHECK(apply_text_rules(L"oh shit", rules, true) == L"oh bleep");
+    CHECK(apply_text_rules(L"oh shit", rules, false) == L"oh shit");
+    rules.censor_words = {L"mierda"};
+    rules.censor_replacement = L"pip";
+    CHECK(apply_text_rules(L"oh mierda", rules, false, nullptr, nullptr, "es-ES") == L"oh pip");
+    CHECK(apply_text_rules(L"oh mierda", rules, true) == L"oh pip");
+}
+
+// A voice of another language says links in its own words.
+TEST_CASE("text rules: links in the voice's language") {
+    TextRules rules;
+    CHECK(apply_text_rules(L"Mira example.com hoy", rules, false, nullptr, nullptr, "es-ES") == L"Mira enlace a example punto com hoy");
+    CHECK(apply_text_rules(L"Voir https://www.bbc.co.uk/x", rules, false, nullptr, nullptr, "fr-FR") == L"Voir lien vers bbc point co point uk");
+    CHECK(apply_text_rules(L"Vedi example.com", rules, false, nullptr, nullptr, "it-IT") == L"Vedi link a example punto com");
+    CHECK(apply_text_rules(L"Veja example.com", rules, false, nullptr, nullptr, "pt-BR") == L"Veja link para example ponto com");
+    CHECK(apply_text_rules(L"example.com", rules, false, nullptr, nullptr, "hi-IN") == L"\u0932\u093F\u0902\u0915 example \u0921\u0949\u091F com");
+    CHECK(apply_text_rules(L"Visit example.com", rules, true, nullptr, nullptr, "en-GB") == L"Visit link to example dot com");
+    CHECK(apply_text_rules(L"Visit example.com", rules, false) == L"Visit link to example dot com");   // no language: English
+    rules.links = LinkMode::Link;
+    CHECK(apply_text_rules(L"Mira https://x.y", rules, false, nullptr, nullptr, "ES") == L"Mira enlace");
+    CHECK(&link_words("es-ES") == &link_words("es"));
+    CHECK(link_words("de-DE").link == L"link");
+}
+
 TEST_CASE("text rules: the default censor list, a custom list and the bleep fallback") {
     for (const std::wstring& w : default_censor_words())
         CHECK(std::none_of(w.begin(), w.end(), [](wchar_t c) { return c >= L'A' && c <= L'Z'; }));
@@ -313,7 +365,7 @@ TEST_CASE("a sign or currency glued to a digit ends a symbol run and is never dr
     CHECK(trim_symbol_runs(L"!!!!$ and ----x") == L"!!! and ---x");   // no digit after it: a symbol like any other
     // The number rule leaves "$2.50" to the voice, which reads it as a price, as without the symbol rule.
     CHECK(apply_text_rules(L"Coffee.........$2.50", TextRules{}, true) == L"Coffee...$2.50");
-    CHECK(apply_text_rules(L"(((-5)", TextRules{}, true) == L"(((minus five)");
+    CHECK(apply_text_rules(L"(((-5)", TextRules{}, true) == L"(((minus 5)");
     CHECK(apply_text_rules(L"Go!!!!#1", TextRules{}, true) == L"Go!!!#1");
 }
 
@@ -473,7 +525,7 @@ TEST_CASE("apply_text_rules: the 1.2 parts of the carried state, a rule that is 
     CHECK(apply_text_rules(L"zzzz", rules, true, &run) == L"zzzz");        // both off: nothing is cut and their parts are cleared
     CHECK(run.letter == 0); CHECK(run.letters == 0); CHECK(run.word == 0); CHECK(run.symbols == 0);
     CHECK(apply_text_rules(L"call 1234567890123456789012 now", TextRules{}, true) == L"call  now");   // skipped, not read digit by digit
-    CHECK(apply_text_rules(L"call 12345 now", TextRules{}, true) == L"call one two three four five now");
+    CHECK(apply_text_rules(L"call 12345-678 now", TextRules{}, true) == L"call one two three four five-six seven eight now");
     // No neighbours run together: the whitespace around a skipped word stays, also after a sign or in a link read in full.
     CHECK(apply_text_rules(L"call +1234567890123456789012345 now", TextRules{}, true) == L"call + now");
     TextRules full;
@@ -715,7 +767,7 @@ TEST_CASE("symbol repeats through apply_text_rules: the order, every voice, the 
     rules.numbers = false;
     CHECK(apply_text_rules(L"**Chapter IV**", rules, true) == L"*Chapter 4*");   // the Roman numeral rule sees through the mark
     rules.numbers = true;
-    CHECK(apply_text_rules(L"**Chapter IV**", rules, true) == L"*Chapter four*");
+    CHECK(apply_text_rules(L"**Chapter IV**", rules, true) == L"*Chapter 4*");
     RunState run;
     CHECK(apply_text_rules(L"ab**", rules, true, &run) == L"ab*");
     CHECK(apply_text_rules(L"**cd", rules, true, &run) == L"cd");

@@ -31,12 +31,12 @@ bool espeak_phonemize(std::string_view text_utf8, const std::string& language, b
 bool espeak_g2p(std::string_view text_utf8, const std::string& language, std::string& phonemes, std::string& error);
 
 // misaki EspeakFallback(british)(MToken(word))[0]: the Kokoro phonemes of one English word that misaki's lexicons do
-// not have. Empty when eSpeak NG gives nothing (or is not initialized). This is the function g2p.h hands to the
-// English G2P.
+// not have. Empty when eSpeak NG gives nothing (or is not initialized). This is the function g2p.cpp hands to the
+// English G2P (g2p_en.h WordFallback).
 std::string espeak_word_fallback(std::string_view word_utf8, bool british);
 
-// Until the lexicon G2P is linked (g2p.h): a whole English text through eSpeak NG (en-us, or en-gb when british) and
-// EspeakFallback's mapping, as if the text were one unknown word.
+// English without its lexicons (g2p.h: a dialect whose lexicon files are missing or broken): a whole English text
+// through eSpeak NG (en-us, or en-gb when british) and EspeakFallback's mapping, as if the text were one unknown word.
 bool espeak_english_g2p(std::string_view text_utf8, bool british, std::string& phonemes, std::string& error);
 
 } // namespace kokoro_sapi::host

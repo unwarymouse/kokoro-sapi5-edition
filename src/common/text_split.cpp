@@ -1,5 +1,6 @@
 #include "text_split.h"
 #include <windows.h>
+#include <algorithm>
 #include <cwchar>
 #include <cwctype>
 #include <string>
@@ -36,7 +37,6 @@ bool is_closer(wchar_t c) {
            c == 0x00AB || c == 0x00BB || c == 0x300D || c == 0x300F || c == 0x3011 || c == 0x3009 || c == 0x300B ||
            c == 0xFF09 || c == 0xFF63;
 }
-bool is_clause_mark(wchar_t c) { return c == L',' || c == L';' || c == L':' || c == L'-' || c == 0x2013 || c == 0x2014; }
 
 size_t skip_spaces(std::wstring_view text, size_t i) {
     while (i < text.size() && is_text_space(text[i])) ++i;
@@ -72,7 +72,10 @@ bool abbreviation_before(std::wstring_view text, size_t from, size_t dot, size_t
         L"sgt", L"lt", L"col", L"capt", L"cpt", L"maj", L"gen", L"cpl", L"pvt", L"pfc", L"cmdr", L"cdr", L"adm", L"lcdr",
         L"gov", L"rep", L"sen", L"hon", L"rev", L"fr", L"pres", L"fig", L"figs", L"vol", L"mt", L"dept", L"tel", L"ext",
         L"attn", L"appt", L"mfg", L"mgmt", L"mgr", L"pkg", L"govt", L"intl", L"assn", L"est", L"misc", L"univ", L"bldg",
-        L"hwy", L"pkwy", L"apt"};
+        L"hwy", L"pkwy", L"apt",
+        // The titles of the other languages the voices speak (Spanish, Portuguese, Italian, French): "Sra. Ruiz",
+        // "Dott. Bianchi". "Sr." stays an English suffix below ("John Smith Sr. Then"), so "Sr. Ruiz" ends a sentence.
+        L"sra", L"srta", L"dra", L"ud", L"uds", L"sig", L"sigg", L"dott", L"avv", L"mme", L"mlle"};
     static constexpr std::wstring_view kAfterWord[] = {
         L"corp", L"bros", L"co", L"inc", L"ltd", L"rd", L"ave", L"blvd", L"esq", L"jr", L"sr", L"etc", L"approx",
         L"jan", L"feb", L"mar", L"apr", L"jun", L"jul", L"aug", L"sep", L"sept", L"oct", L"nov", L"dec"};
@@ -252,6 +255,181 @@ size_t early_cut(std::wstring_view piece, size_t over, size_t min_side) {
         return i + 1;
     }
     return 0;
+}
+
+bool is_clause_mark(wchar_t c) { return c == L',' || c == L';' || c == L':' || c == L'-' || c == 0x2013 || c == 0x2014; }
+
+namespace {
+// The function words QuickStart cuts by (quick_cut), lower case: the words a cut may come before (conjunctions,
+// prepositions, relative words), the words no cut comes after (those, and determiners and possessives, which belong
+// with the noun after them, and auxiliaries, which belong with the verb after them), and for Hindi the postpositions and auxiliaries no cut comes before (they belong with the
+// word before them).
+struct FunctionWords {
+    std::vector<std::wstring_view> before, not_after, not_before;
+};
+
+const FunctionWords& function_words(std::string_view language) {
+    static const FunctionWords en{
+        // not "that": a part that starts with a relative "that" is read as the demonstrative, stressed (misaki's tagger)
+        {L"and", L"but", L"or", L"so", L"because", L"which", L"who", L"whom", L"whose", L"when", L"where", L"while",
+         L"if", L"although", L"though", L"unless", L"until", L"since", L"with", L"without", L"for", L"from", L"to", L"of",
+         L"in", L"on", L"at", L"by", L"about", L"after", L"before", L"into", L"through", L"during", L"as", L"than"},
+        {L"the", L"a", L"an", L"my", L"your", L"his", L"her", L"its", L"our", L"their", L"this", L"these", L"those",
+         L"some", L"any", L"no", L"every", L"each", L"very", L"not", L"to", L"of", L"in", L"on", L"at", L"by", L"for",
+         L"with", L"from", L"and", L"or", L"but", L"that", L"is", L"are", L"was", L"were", L"be", L"been", L"has",
+         L"have", L"had", L"will", L"would", L"can", L"could", L"should", L"must", L"i", L"you", L"he", L"she",
+         L"we", L"they", L"it"},
+        {L"that"}};
+    static const FunctionWords es{
+        {L"y", L"o", L"pero", L"porque", L"que", L"cuando", L"donde", L"mientras", L"si", L"aunque", L"con", L"sin",
+         L"para", L"por", L"de", L"en", L"desde", L"hasta", L"sobre", L"entre", L"como"},
+        {L"el", L"la", L"los", L"las", L"un", L"una", L"unos", L"unas", L"mi", L"mis", L"tu", L"tus", L"su", L"sus",
+         L"nuestro", L"nuestra", L"este", L"esta", L"ese", L"esa", L"del", L"al", L"lo", L"de", L"en", L"con", L"por",
+         L"para", L"y", L"o", L"que", L"muy", L"no", L"se", L"me", L"te", L"le", L"les", L"es", L"son", L"era", L"fue", L"ha", L"han",
+         L"he", L"hemos", L"hab\u00eda", L"sido", L"est\u00e1", L"est\u00e1n", L"estaba"},
+        {}};
+    static const FunctionWords fr{
+        {L"et", L"ou", L"mais", L"car", L"parce", L"que", L"qui", L"quand", L"o\u00f9", L"si", L"avec", L"sans", L"pour",
+         L"par", L"de", L"dans", L"sur", L"depuis", L"pendant", L"comme", L"entre"},
+        {L"le", L"la", L"les", L"un", L"une", L"des", L"du", L"au", L"aux", L"mon", L"ma", L"mes", L"ton", L"ta", L"tes",
+         L"son", L"sa", L"ses", L"notre", L"votre", L"leur", L"leurs", L"ce", L"cet", L"cette", L"ces", L"de", L"\u00e0",
+         L"en", L"et", L"ou", L"que", L"qui", L"tr\u00e8s", L"ne", L"je", L"tu", L"il", L"elle", L"nous", L"vous",
+         L"ils", L"elles", L"on", L"est", L"sont", L"a", L"ont", L"se", L"me", L"te", L"\u00e9t\u00e9", L"ai", L"avons",
+         L"avait", L"\u00e9tait", L"pas"},
+        {}};
+    static const FunctionWords it{
+        {L"e", L"o", L"ma", L"perch\u00e9", L"che", L"quando", L"dove", L"mentre", L"se", L"con", L"senza", L"per",
+         L"di", L"in", L"su", L"da", L"tra", L"fra", L"come"},
+        {L"il", L"lo", L"la", L"i", L"gli", L"le", L"un", L"uno", L"una", L"mio", L"mia", L"suo", L"sua", L"del",
+         L"della", L"dei", L"al", L"alla", L"nel", L"nella", L"questo", L"questa", L"di", L"a", L"in", L"con", L"per",
+         L"e", L"o", L"che", L"molto", L"non", L"si", L"mi", L"ti", L"ci", L"\u00e8", L"sono", L"ha", L"hanno", L"ho",
+         L"abbiamo", L"aveva", L"stato", L"stata", L"era"},
+        {}};
+    static const FunctionWords pt{
+        {L"e", L"ou", L"mas", L"porque", L"que", L"quando", L"onde", L"enquanto", L"se", L"com", L"sem", L"para",
+         L"por", L"de", L"em", L"desde", L"at\u00e9", L"sobre", L"entre", L"como"},
+        {L"o", L"a", L"os", L"as", L"um", L"uma", L"uns", L"umas", L"meu", L"minha", L"seu", L"sua", L"do", L"da",
+         L"dos", L"das", L"no", L"na", L"nos", L"nas", L"ao", L"este", L"esta", L"esse", L"essa", L"de", L"em", L"com",
+         L"por", L"para", L"e", L"ou", L"que", L"muito", L"n\u00e3o", L"se", L"me", L"te", L"\u00e9", L"s\u00e3o", L"foi",
+         L"tem", L"t\u00eam", L"tinha", L"sido", L"est\u00e1", L"est\u00e3o", L"estava"},
+        {}};
+    static const FunctionWords hi{
+        // aur, ya, lekin, ki, kyonki, jab, jo, agar, jabki
+        {L"\u0914\u0930", L"\u092f\u093e", L"\u0932\u0947\u0915\u093f\u0928", L"\u0915\u093f",
+         L"\u0915\u094d\u092f\u094b\u0902\u0915\u093f", L"\u091c\u092c", L"\u091c\u094b", L"\u0905\u0917\u0930",
+         L"\u091c\u092c\u0915\u093f"},
+        // the same: a conjunction belongs with what follows it
+        {L"\u0914\u0930", L"\u092f\u093e", L"\u0932\u0947\u0915\u093f\u0928", L"\u0915\u093f",
+         L"\u0915\u094d\u092f\u094b\u0902\u0915\u093f", L"\u091c\u092c", L"\u091c\u094b", L"\u0905\u0917\u0930",
+         L"\u091c\u092c\u0915\u093f"},
+        // ka, ki, ke, mein, par, se, ko, ne, tak, hai, hain, tha, thi, the, raha, rahi, rahe
+        {L"\u0915\u093e", L"\u0915\u0940", L"\u0915\u0947", L"\u092e\u0947\u0902", L"\u092a\u0930", L"\u0938\u0947",
+         L"\u0915\u094b", L"\u0928\u0947", L"\u0924\u0915", L"\u0939\u0948", L"\u0939\u0948\u0902", L"\u0925\u093e",
+         L"\u0925\u0940", L"\u0925\u0947", L"\u0930\u0939\u093e", L"\u0930\u0939\u0940", L"\u0930\u0939\u0947"}};
+    const std::string_view primary = language.substr(0, language.find_first_of("-_"));
+    if (primary == "es") return es;
+    if (primary == "fr") return fr;
+    if (primary == "it") return it;
+    if (primary == "pt") return pt;
+    if (primary == "hi") return hi;
+    return en;
+}
+
+// A word as the tables hold it: lower case (ASCII and Latin-1 letters), its punctuation at either end dropped
+// (an elision such as "l'" or "d'" is a word of its own here).
+std::wstring table_form(std::wstring_view word) {
+    size_t a = 0, b = word.size();
+    const auto punct = [](wchar_t c) { return std::iswpunct(c) || c == 0x201C || c == 0x201D || c == 0x2018 || c == 0x2019 || c == 0x00AB || c == 0x00BB || c == 0x00BF || c == 0x00A1; };
+    while (a < b && punct(word[a])) ++a;
+    while (b > a && punct(word[b - 1])) --b;
+    std::wstring out(word.substr(a, b - a));
+    for (wchar_t& c : out) c = static_cast<wchar_t>(std::towlower(c));
+    return out;
+}
+
+bool listed(const std::vector<std::wstring_view>& words, const std::wstring& word) {
+    return std::find(words.begin(), words.end(), word) != words.end();
+}
+
+bool is_open_quote_or_bracket(wchar_t c) { return c == L'(' || c == L'[' || c == L'{' || c == 0x201C || c == 0x00AB || c == 0x2018; }
+bool is_close_quote_or_bracket(wchar_t c) { return c == L')' || c == L']' || c == L'}' || c == 0x201D || c == 0x00BB || c == 0x2019; }
+} // namespace
+
+QuickStartCut quick_start_cut(int level, std::string_view language) {
+    QuickStartCut q;
+    q.language = std::string(language);
+    if (level == 0) return q;
+    if (level == 2) {   // fastest: about a second of speech first
+        q.first_over = 30;
+        q.first_target = 16;
+        q.min_words = 4;
+    } else {            // balanced: about a second and a half
+        q.first_over = 45;
+        q.first_target = 26;
+        q.min_words = 4;
+    }
+    q.growth = 3.0;
+    return q;
+}
+
+size_t quick_cut(std::wstring_view piece, size_t target, size_t min_words, std::string_view language) {
+    if (target == 0) return 0;
+    const FunctionWords& table = function_words(language);
+    const std::vector<TextSpan> words = split_words(piece);
+    if (words.size() < 2 * min_words) return 0;
+    // Brackets and quotes: the words inside one (a straight double quote toggles).
+    std::vector<int> depth(words.size(), 0);
+    int open = 0;
+    bool straight = false;
+    size_t w = 0;
+    for (size_t i = 0; i < piece.size(); ++i) {
+        while (w < words.size() && words[w].offset + words[w].length <= i) ++w;
+        const wchar_t c = piece[i];
+        if (is_open_quote_or_bracket(c)) ++open;
+        else if (is_close_quote_or_bracket(c) && open > 0) --open;
+        else if (c == L'"') straight = !straight;
+        if (w < words.size() && i >= words[w].offset) depth[w] = std::max(depth[w], open + (straight ? 1 : 0));
+    }
+    struct Candidate { size_t end; size_t weight; int kind; };   // kind 0 clause mark, 1 function word, 2 plain
+    std::vector<Candidate> found;
+    for (size_t k = min_words; k + min_words <= words.size(); ++k) {   // a cut between word k-1 and word k
+        const TextSpan& left = words[k - 1];
+        const TextSpan& right = words[k];
+        const std::wstring_view lw = piece.substr(left.offset, left.length), rw = piece.substr(right.offset, right.length);
+        // Inside brackets or quotes: the cut would fall between the two words of one span (a closing mark on the
+        // left word ends it; an opening mark on the right word starts one).
+        const bool closes = is_close_quote_or_bracket(lw.back()) || (lw.back() == L'"' && lw.size() > 1);
+        const bool opens = is_open_quote_or_bracket(rw.front()) || rw.front() == L'"';
+        if (depth[k - 1] > 0 && depth[k] > 0 && !closes && !opens) continue;
+        if (std::iswdigit(lw.back()) && std::iswdigit(rw.front())) continue;   // "1 000"
+        const wchar_t last = lw.back();
+        if (last == L'.') continue;                                            // "Dr. | Smith", "etc. |"
+        const std::wstring lform = table_form(lw), rform = table_form(rw);
+        if (listed(table.not_after, lform) && !is_clause_mark(last)) continue;
+        if (listed(table.not_before, rform)) continue;
+        const size_t end = left.offset + left.length;
+        int kind = 2;
+        if (is_clause_mark(last) || last == L'\u060C') kind = 0;
+        else if (listed(table.before, rform)) kind = 1;
+        found.push_back({end, text_weight(piece.substr(0, end)), kind});
+    }
+    const auto distance = [target](size_t weight) { return weight > target ? weight - target : target - weight; };
+    // The best of one kind within [low, high] percent of the target: the closest to it.
+    const auto best = [&](int kind, size_t low, size_t high) -> size_t {
+        size_t pick = 0, gap = SIZE_MAX;
+        for (const Candidate& c : found)
+            if (c.kind == kind && c.weight * 100 >= target * low && c.weight * 100 <= target * high && distance(c.weight) < gap) {
+                pick = c.end;
+                gap = distance(c.weight);
+            }
+        return pick;
+    };
+    if (const size_t at = best(0, 60, 180)) return at;
+    if (const size_t at = best(1, 60, 180)) return at;
+    if (const size_t at = best(2, 80, 150)) return at;
+    if (const size_t at = best(0, 0, 300)) return at;   // a clause mark further on beats no cut
+    if (const size_t at = best(1, 0, 250)) return at;
+    return best(2, 0, 400);                             // a long run with neither: the word boundary nearest the target
 }
 
 std::vector<TextSpan> split_words(std::wstring_view piece) {

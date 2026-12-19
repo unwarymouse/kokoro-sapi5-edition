@@ -9,5 +9,6 @@ Spanish, French, Italian, Brazilian Portuguese and Hindi. Open Kokoro TTS Voice 
 (Start menu, or the Settings... button in the Speech control panel) to choose the voice and
 the speed.
 
-Kokoro TTS is free software under the GNU GPL v3. The Kokoro model and voices are licensed
-Apache 2.0; see the LICENSES folder after installation.
+Kokoro TTS is free software under the GNU GPL v3. It is built on the Kokoro-82M model and
+voices by hexgrad and the misaki English lexicons (both Apache 2.0), eSpeak NG (GPL v3) and
+Microsoft ONNX Runtime (MIT); see the LICENSES folder after installation.

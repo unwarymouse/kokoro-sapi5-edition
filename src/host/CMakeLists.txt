@@ -42,6 +42,7 @@ add_custom_command(
 add_library(kokoro_backend STATIC
   audio_trim.cpp
   espeak_g2p.cpp
+  g2p.cpp
   kokoro_backend.cpp
   kokoro_model.cpp
   phonemizer.cpp
@@ -51,15 +52,8 @@ add_library(kokoro_backend STATIC
   "${KOKORO_VOCAB_INC}")
 target_include_directories(kokoro_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
                            PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated" "${KOKORO_ORT_DIR}/include")
-target_link_libraries(kokoro_backend PUBLIC kokoro_common PRIVATE espeak_ng)
-# The English lexicon G2P (g2p.h), once its library is in the tree (the top-level CMakeLists adds src/g2p_en).
-if(TARGET kokoro_g2p_en)
-  target_link_libraries(kokoro_backend PRIVATE kokoro_g2p_en)
-  target_compile_definitions(kokoro_backend PRIVATE KOKORO_HAVE_G2P_EN=1)
-  message(STATUS "English: the lexicon G2P (kokoro_g2p_en)")
-else()
-  message(STATUS "English: eSpeak NG alone (no kokoro_g2p_en yet)")
-endif()
+# kokoro_g2p_en: the English lexicon G2P (src/g2p_en); public because g2p.h holds its EnglishG2P.
+target_link_libraries(kokoro_backend PUBLIC kokoro_common kokoro_g2p_en PRIVATE espeak_ng)
 
 add_executable(KokoroSapiHost main.cpp server.cpp)
 target_link_libraries(KokoroSapiHost PRIVATE kokoro_backend)

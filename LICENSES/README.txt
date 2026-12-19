@@ -5,10 +5,14 @@ This product is distributed under the GNU General Public License v3 (GPL-3.0.txt
 and its licence files for other parts of its source are espeak-ng-COPYING.APACHE.txt and
 espeak-ng-COPYING.BSD2.txt). It ships Microsoft's ONNX Runtime (onnxruntime-LICENSE.txt, MIT; the
 third-party components built into onnxruntime.dll are listed in onnxruntime-ThirdPartyNotices.txt) and
-uses nlohmann/json (nlohmann-json-LICENSE.txt, MIT).
+uses nlohmann/json (nlohmann-json-LICENSE.txt, MIT). English text is turned into phonemes with the
+pronunciation lexicons of misaki (https://github.com/hexgrad/misaki, commit fba1236, version 0.9.4;
+model\lexicon\us_gold.json, us_silver.json, gb_gold.json, gb_silver.json, unmodified) and a C++ port of
+its rules, both under misaki-LICENSE-Apache-2.0.txt (Apache-2.0, Copyright hexgrad).
 
-[Phase 1 scaffold: the Kokoro-82M model and voices (Apache-2.0, hexgrad) and the misaki lexicons are not
-bundled yet; their licence files and this list are completed when they are.]
+The voice model is Kokoro-82M by hexgrad (https://github.com/hexgrad/kokoro), version 1.0 in its ONNX
+export (model\kokoro-v1.0.onnx, fp32) with its voices (model\voices\*.bin) and its phoneme vocabulary,
+unmodified, under the Apache License 2.0 (the same licence text as misaki-LICENSE-Apache-2.0.txt).
 
 Source code
 -----------

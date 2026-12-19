@@ -2,7 +2,7 @@
 Lines: '2026-11-08 13:53:25.003 [pid:tid] req 4: 65 bytes, 1 chunks, status 0, 297 ms' (logged when the request ends;
 the duration starts when the worker takes the job, so start = end - ms). Status 0 done, 1 cancelled, 2 error.
 The Kokoro backend adds one line per synthesis that produced phonemes ('synth af_heart: 18 chars, 17 tokens, 1 runs,
-audio 1350 ms, synth 410 ms, first audio 410 ms, rtf 0.304'), and the host one when it loaded ('backend loaded in
+audio 1350 ms, synth 410 ms, g2p 0.8 ms, first audio 410 ms, rtf 0.304'; older logs lack the g2p field), and the host one when it loaded ('backend loaded in
 1417 ms: kokoro (ONNX Runtime 1.32.0, 4 threads), from ...')."""
 import re
 import statistics
@@ -14,7 +14,7 @@ REQ = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) \[(\d+):(\d+)\] req 
 HOST = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) \[(\d+):(\d+)\] (host \S+ serving|backend loaded in (\d+) ms|"
                   r"the \S+ backend failed to load|idle exit|SHUTDOWN|host exiting)")
 SYNTH = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) \[(\d+):(\d+)\] synth (\S+): (\d+) chars, (\d+) tokens, (\d+) runs, "
-                   r"audio (\d+) ms, synth (\d+) ms, first audio (\d+) ms, rtf ([\d.]+)")
+                   r"audio (\d+) ms, synth (\d+) ms, (?:g2p ([\d.]+) ms, )?first audio (\d+) ms, rtf ([\d.]+)")
 
 
 def pct(values, p):
@@ -55,7 +55,8 @@ def main():
             if m:
                 synths.append({"day": m.group(1)[:10], "voice": m.group(4), "chars": int(m.group(5)), "tokens": int(m.group(6)),
                                "runs": int(m.group(7)), "audio": int(m.group(8)), "synth": int(m.group(9)),
-                               "first": int(m.group(10)), "rtf": float(m.group(11))})
+                               "g2p": float(m.group(10)) if m.group(10) else None,
+                               "first": int(m.group(11)), "rtf": float(m.group(12))})
                 continue
             m = HOST.match(line)
             if m:
@@ -89,6 +90,9 @@ def main():
         if ss:
             describe("Kokoro: time to first audio", [x["first"] for x in ss])
             describe("Kokoro: real-time factor x 1000 (synthesis time / audio time)", [x["rtf"] * 1000 for x in ss], "")
+            g2p = [x["g2p"] for x in ss if x["g2p"] is not None]
+            if g2p:
+                print(f"  Kokoro: text to phonemes median {pct(g2p, 50):.1f} ms, max {max(g2p):.1f} ms")
             describe("Kokoro: phoneme tokens per synthesis", [x["tokens"] for x in ss], "tokens")
             print(f"  Kokoro: {sum(x['audio'] for x in ss) / 1000:.1f} s of audio in {sum(x['synth'] for x in ss) / 1000:.1f} s; "
                   f"{sum(1 for x in ss if x['runs'] > 1)} syntheses split into more than one run")

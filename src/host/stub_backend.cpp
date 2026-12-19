@@ -49,7 +49,7 @@ public:
 
     uint32_t synthesize(const std::string& voice_id, const std::string& text, float speed,
                         const std::function<bool()>& stop,
-                        const std::function<void(std::vector<int16_t>&&)>& on_audio, std::string& error) override {
+                        const std::function<void(std::vector<int16_t>&&)>& on_audio, std::string& error, uint32_t = 0) override {
         if (!has_voice(voice_id)) { error = "unknown voice " + voice_id; return proto::kDoneError; }
         const double pace = clamp_kokoro_speed(speed);
         const size_t total = static_cast<size_t>(std::llround(static_cast<double>(code_points(text)) * kMsPerCodePoint *

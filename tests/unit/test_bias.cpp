@@ -439,9 +439,9 @@ TEST_CASE("spoken_texts hands the dictionary to every piece") {
     const auto steps = build_steps({item}, 200);
     REQUIRE(steps.size() == 2);
     const auto said = spoken_texts(steps, TextRules{}, true, &d);
-    CHECK(said[0] == L"blood pressure one twenty.");
-    CHECK(said[1] == L"blood pressure ninety.");
-    CHECK(spoken_texts(steps, TextRules{}, true)[0] == L"BP one twenty.");
+    CHECK(said[0] == L"blood pressure 120.");   // the English G2P reads the number (NumberStyle::g2p)
+    CHECK(said[1] == L"blood pressure 90.");
+    CHECK(spoken_texts(steps, TextRules{}, true)[0] == L"BP 120.");
 }
 
 // What the engine keeps (controller's amendment 1): for a field bias, Common's dictionary with the field's over it, made
@@ -459,9 +459,9 @@ TEST_CASE("spoken_texts: a sentence that ends in a dotted term keeps its full st
         return spoken_texts(build_steps({item}, 200), TextRules{}, true, &d);
     };
     CHECK(said_of(L"He works for Acme Corp. Then he left.") == std::vector<std::wstring>{L"He works for Acme corporation.", L"Then he left."});
-    CHECK(said_of(L"Meet at 9 a.m. Then we go.") == std::vector<std::wstring>{L"Meet at nine eh M.", L"Then we go."});
-    CHECK(said_of(L"pens, paper, etc. We start at 9.") == std::vector<std::wstring>{L"pens, paper, et cetera.", L"We start at nine."});
-    CHECK(said_of(L"Acme Corp. is big, see you at 9 a.m. tomorrow.") == std::vector<std::wstring>{L"Acme corporation is big, see you at nine eh M tomorrow."});
+    CHECK(said_of(L"Meet at 9 a.m. Then we go.") == std::vector<std::wstring>{L"Meet at 9 eh M.", L"Then we go."});
+    CHECK(said_of(L"pens, paper, etc. We start at 9.") == std::vector<std::wstring>{L"pens, paper, et cetera.", L"We start at 9."});
+    CHECK(said_of(L"Acme Corp. is big, see you at 9 a.m. tomorrow.") == std::vector<std::wstring>{L"Acme corporation is big, see you at 9 eh M tomorrow."});
 }
 
 TEST_CASE("BiasCache: Common under the field, both files followed, each problem said once") {

@@ -210,8 +210,8 @@ std::wstring_view host_at(std::wstring_view t, size_t from, size_t end) {
     return s;
 }
 
-// The host's last two labels, or three for example.co.uk, lower case and joined by " dot ".
-std::wstring site_name(std::wstring_view host) {
+// The host's last two labels, or three for example.co.uk, lower case and joined by `dot` (" dot ").
+std::wstring site_name(std::wstring_view host, std::wstring_view dot_word) {
     std::vector<std::wstring_view> labels;
     for (size_t i = 0; i <= host.size();) {
         const size_t dot = std::min(host.find(L'.', i), host.size());
@@ -232,7 +232,7 @@ std::wstring site_name(std::wstring_view host) {
     }
     std::wstring site;
     for (size_t k = labels.size() - take; k < labels.size(); ++k) {
-        if (!site.empty()) site += L" dot ";
+        if (!site.empty()) site += dot_word;
         site += labels[k];
     }
     return lower(site);
@@ -648,7 +648,7 @@ std::wstring three_digit_words(std::wstring_view d3) {
     return w + L' ' + small_number_words(tens * 10 + units);
 }
 
-std::wstring rewrite_numbers(std::wstring_view text) {
+std::wstring rewrite_numbers(std::wstring_view text, NumberStyle style) {
     std::wstring out;
     size_t copied = 0;   // text[copied, ...) is not in out yet
     for (size_t i = 0; i < text.size();) {
@@ -670,13 +670,38 @@ std::wstring rewrite_numbers(std::wstring_view text) {
                            (end == text.size() || !blocks_number(text[end]));
         if (readable && alone) {
             const bool by_digit = std::any_of(chain.begin(), chain.end(), [](const NumberGroup& g) { return g.integer.size() >= 4; });
-            out.append(text.substr(copied, begin - copied));
-            if (minus) out += L"minus ";
-            for (size_t k = 0; k < chain.size(); ++k) {
-                if (k > 0) out += L'-';
-                out += group_words(chain[k], by_digit);
+            if (style == NumberStyle::words) {
+                out.append(text.substr(copied, begin - copied));
+                if (minus) out += L"minus ";
+                for (size_t k = 0; k < chain.size(); ++k) {
+                    if (k > 0) out += L'-';
+                    out += group_words(chain[k], by_digit);
+                }
+                copied = end;
+            } else {
+                // The English G2P reads amounts, years, thousands and decimals itself: only what it gets wrong is
+                // written out. A chain with a group of 4 or more digits (a phone number) digit by digit, but not an ISO
+                // date (dddd-dd-dd), which it reads as a year and numbers; a number with a leading zero ("007") digit by
+                // digit; a minus sign (it drops "-5" after a word) as "minus", the number after it left as written.
+                const bool iso_date = chain.size() == 3 && chain[0].integer.size() == 4 && chain[1].integer.size() == 2 &&
+                                      chain[2].integer.size() == 2 &&
+                                      std::all_of(chain.begin(), chain.end(), [](const NumberGroup& g) { return g.fraction.empty(); });
+                const bool zero_led = chain.size() == 1 && chain[0].integer.size() >= 2 && chain[0].integer[0] == L'0' &&
+                                      chain[0].fraction.empty() && text.substr(i, end - i).find(L',') == std::wstring_view::npos;
+                if ((chain.size() > 1 && by_digit && !iso_date) || zero_led) {
+                    out.append(text.substr(copied, begin - copied));
+                    if (minus) out += L"minus ";
+                    for (size_t k = 0; k < chain.size(); ++k) {
+                        if (k > 0) out += L'-';
+                        out += zero_led ? speak_digits(chain[k].integer) : group_words(chain[k], true);
+                    }
+                    copied = end;
+                } else if (minus) {
+                    out.append(text.substr(copied, begin - copied));
+                    out += L"minus ";
+                    copied = i;   // the digits as written
+                }
             }
-            copied = end;
         }
         i = end;
     }
@@ -684,7 +709,26 @@ std::wstring rewrite_numbers(std::wstring_view text) {
     return out;
 }
 
-std::wstring rewrite_links(std::wstring_view text, LinkMode mode, size_t max_site_label, RunState* run) {
+const LinkWords& link_words(std::string_view language) {
+    static const LinkWords kEnglish{L"link", L"link to ", L" dot "};
+    // What a voice of each catalogue language says for a link, in its language (the site's labels stay as written).
+    static const std::pair<std::string_view, LinkWords> kOthers[] = {
+        {"es", {L"enlace", L"enlace a ", L" punto "}},
+        {"fr", {L"lien", L"lien vers ", L" point "}},
+        {"it", {L"link", L"link a ", L" punto "}},
+        {"pt", {L"link", L"link para ", L" ponto "}},
+        {"hi", {L"\u0932\u093F\u0902\u0915", L"\u0932\u093F\u0902\u0915 ", L" \u0921\u0949\u091F "}},   // लिंक, डॉट
+    };
+    const std::string_view primary = language.substr(0, language.find('-'));
+    for (const auto& [code, words] : kOthers) {
+        if (primary.size() == code.size() &&
+            std::equal(primary.begin(), primary.end(), code.begin(), [](char a, char b) { return (a | 0x20) == b; }))
+            return words;
+    }
+    return kEnglish;
+}
+
+std::wstring rewrite_links(std::wstring_view text, LinkMode mode, size_t max_site_label, RunState* run, const LinkWords& words) {
     const bool carried = run && run->link;
     if (run) run->link = false;
     if (mode == LinkMode::Full) return std::wstring(text);
@@ -718,11 +762,11 @@ std::wstring rewrite_links(std::wstring_view text, LinkMode mode, size_t max_sit
         out.append(text.substr(copied, keep - copied));
         if (mode == LinkMode::Site) {
             // A name the long-word rule would cut ("link to  dot com") is no name: "link", as when no host is found.
-            const std::wstring site = site_name(link.host);
+            const std::wstring site = site_name(link.host, words.dot);
             const bool whole = max_site_label == 0 || skip_long_words(site, max_site_label) == site;
-            out += site.empty() || !whole ? std::wstring(L"link") : L"link to " + site;
+            out += site.empty() || !whole ? std::wstring(words.link) : std::wstring(words.link_to) + site;
         } else if (mode == LinkMode::Link) {
-            out += L"link";
+            out += words.link;
         }
         if (run && ends_text(link.end)) run->link = true;
         copied = i = resume;
@@ -876,8 +920,9 @@ std::wstring apply_censor(std::wstring_view text, const std::vector<std::wstring
 }
 
 std::wstring apply_text_rules(std::wstring_view text, const TextRules& rules, bool english_voice, RunState* run,
-                              const BiasDictionary* bias) {
-    std::wstring said = rewrite_links(text, rules.links, rules.long_words ? rules.long_word_limit : 0, run);
+                              const BiasDictionary* bias, std::string_view language) {
+    std::wstring said = rewrite_links(text, rules.links, rules.long_words ? rules.long_word_limit : 0, run,
+                                      link_words(english_voice ? std::string_view() : language));
     // Before the symbol runs, so "******" is one asterisk, not three; after the links, whose "//" are gone by then.
     if (rules.symbol_repeats) {
         said = collapse_symbol_repeats(said, run);
@@ -900,7 +945,8 @@ std::wstring apply_text_rules(std::wstring_view text, const TextRules& rules, bo
     // numerals; its digits go on to the number rule.
     if (english_voice && rules.roman_numerals) said = rewrite_roman_numerals(said);
     if (bias && english_voice && !bias->empty()) said = apply_bias(said, *bias);   // English words, as the number rule
-    if (rules.censor_enabled) {
+    // The default list is English swear words: a voice of another language only filters a list of the user's own.
+    if (rules.censor_enabled && (english_voice || !rules.censor_words.empty())) {
         const std::vector<std::wstring>& words = rules.censor_words.empty() ? default_censor_words() : rules.censor_words;
         said = apply_censor(said, words, rules.censor_replacement.empty() ? std::wstring_view(L"bleep") : std::wstring_view(rules.censor_replacement));
     }
@@ -929,7 +975,7 @@ std::wstring apply_text_rules(std::wstring_view text, const TextRules& rules, bo
     } else if (run) {
         run->word = 0;
     }
-    if (english_voice && rules.numbers) said = rewrite_numbers(said);
+    if (english_voice && rules.numbers) said = rewrite_numbers(said, NumberStyle::g2p);
     return said;
 }
 

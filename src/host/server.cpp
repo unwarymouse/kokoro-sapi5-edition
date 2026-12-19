@@ -378,7 +378,7 @@ void Server::process(const Job& job) {
                 ++chunks;
                 conn.post(MsgType::Audio, proto::encode_audio(frame));   // never blocks: the client's writer sends it
             },
-            error);
+            error, job.req.flags);
     }
     if (status == proto::kDoneError) {
         log_.log("req %u failed: %s", id, error.c_str());

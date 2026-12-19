@@ -1,9 +1,11 @@
 #pragma once
 #include <windows.h>
 #include <sapiddk.h>
+#include <cstdint>
 #include <string>
 #include <vector>
 #include "text_rules.h"
+#include "text_split.h"
 
 namespace kokoro_sapi {
 
@@ -41,6 +43,7 @@ struct SpeakStep {
     bool last_in_plan = false;    // Piece: nothing speakable follows in this Speak (no later Piece)
     std::vector<BookmarkAt> bookmarks;   // Piece: bookmarks that fall inside or at the end of this piece; Silence: before or after it
     ULONG silence_ms = 0;         // Silence
+    uint32_t synth_flags = 0;     // Piece: protocol.h kSynthJoinNext / kSynthJoinPrev, for a QuickStart cut away from a clause mark
     std::vector<SourceSpan> sources;     // Piece: where its characters come from (source_range reads them)
 };
 
@@ -64,6 +67,13 @@ struct SpeakStep {
 // follows as the next piece with the sentence end the whole piece had (spec 3.4b C).
 std::vector<SpeakStep> build_steps(const std::vector<PlanItem>& plan, size_t max_weight = 200, size_t early_over = 0,
                                    size_t early_min_side = 20);
+// The same with QuickStart's ramp (text_split.h QuickStartCut; first_over 0: no cut at all): the plan's first piece
+// heavier than first_over is cut by quick_cut at about first_target, and from then on each piece heavier than 1.5
+// times its target (growth times the weight of the piece before it) is cut too, until the piece before weighs
+// max_weight / growth or more. Every part but the last of a sentence has sentence_end false; a cut not after a clause
+// mark sets kSynthJoinNext on the part before it and kSynthJoinPrev on the part after it. Only the plan's first run
+// (the text before any silence, spell-out, or change of rate or volume) is cut this way.
+std::vector<SpeakStep> build_steps(const std::vector<PlanItem>& plan, size_t max_weight, const QuickStartCut& quick);
 
 // A forward skip by sentences (SAPI's SPVES_SKIP), over a Speak's Piece steps in plan order. A sentence is the pieces
 // up to and including one whose step has sentence_end: an early cut's first part, a run broken mid-sentence and a
@@ -97,7 +107,8 @@ SourceRange source_range(const SpeakStep& piece, size_t char_offset, size_t leng
 // said once in all, a run cut into pieces keeps three symbols or letters in all, and a word cut in two that is too
 // long by the end of its first piece is skipped in both pieces. Any other
 // piece, and every Speak, starts with a fresh RunState.
+// `language`: the voice's (BCP-47), for apply_text_rules.
 std::vector<std::wstring> spoken_texts(const std::vector<SpeakStep>& steps, const TextRules& rules, bool english_voice,
-                                       const BiasDictionary* bias = nullptr);
+                                       const BiasDictionary* bias = nullptr, std::string_view language = {});
 
 } // namespace kokoro_sapi

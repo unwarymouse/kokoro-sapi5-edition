@@ -91,6 +91,8 @@ class StepBuilder {
 public:
     StepBuilder(size_t max_weight, size_t early_over, size_t early_min_side)
         : max_weight_(max_weight), early_over_(early_over), early_min_side_(early_min_side) {}
+    StepBuilder(size_t max_weight, const QuickStartCut& quick)
+        : max_weight_(max_weight), early_over_(0), early_min_side_(0), quick_(quick), ramping_(quick.first_over > 0) {}
     void add(const PlanItem& item);
     std::vector<SpeakStep> finish();
 private:
@@ -101,6 +103,9 @@ private:
     size_t max_weight_;
     size_t early_over_;       // 0: no early cut
     size_t early_min_side_;
+    QuickStartCut quick_;
+    bool ramping_ = false;    // QuickStart: the plan's first run is being cut
+    void ramp(std::vector<TextSpan>& spans) const;
     std::vector<SpeakStep> steps_;
     std::vector<std::wstring> waiting_;   // bookmarks of runs without pieces: the next step takes them
     // the open run
@@ -167,6 +172,8 @@ void StepBuilder::flush(bool more_follows, std::wstring_view following) {
             spans.insert(spans.begin() + 1, {first.offset + next, first.length - next, first.sentence_end});
         }
     }
+    if (ramping_ && no_piece_yet && !spans.empty()) ramp(spans);
+    if (no_piece_yet && !spans.empty()) ramping_ = false;   // only the plan's first run
     if (more_follows && !spans.empty() && !ends_sentence(std::wstring_view(text_).substr(spans.back().offset), following))
         spans.back().sentence_end = false;
     const size_t first = steps_.size();
@@ -177,6 +184,7 @@ void StepBuilder::flush(bool more_follows, std::wstring_view following) {
         step.rate_adj = rate_adj_;
         step.volume = volume_;
         step.sentence_end = span.sentence_end;
+        step.synth_flags = span.join;
         const size_t end = span.offset + span.length;
         while (seg < segments_.size() && segments_[seg].run_offset + segments_[seg].length <= span.offset) ++seg;
         for (size_t k = seg; k < segments_.size() && segments_[k].run_offset < end; ++k) {   // the fragments this piece draws on
@@ -213,6 +221,43 @@ void StepBuilder::flush(bool more_follows, std::wstring_view following) {
     text_.clear();
     segments_.clear();
     marks_.clear();
+}
+
+// QuickStart's ramp over the spans of the plan's first run (build_steps).
+void StepBuilder::ramp(std::vector<TextSpan>& spans) const {
+    std::vector<TextSpan> out;
+    const std::wstring_view text(text_);
+    size_t prev = 0;   // the weight of the part before; 0 before the first
+    bool on = true;
+    for (const TextSpan& span : spans) {
+        if (!on) {
+            out.push_back(span);
+            continue;
+        }
+        size_t start = 0;   // within the span
+        uint8_t join_prev = 0;
+        for (;;) {
+            const std::wstring_view rest = text.substr(span.offset + start, span.length - start);
+            const size_t weight = text_weight(rest);
+            const size_t target = prev == 0 ? quick_.first_target : static_cast<size_t>(static_cast<double>(prev) * quick_.growth);
+            const size_t over = prev == 0 ? quick_.first_over : target + target / 2;
+            const size_t cut = weight > over ? quick_cut(rest, target, quick_.min_words, quick_.language) : 0;
+            if (cut == 0) {
+                out.push_back({span.offset + start, rest.size(), span.sentence_end, join_prev});
+                prev = weight;
+                break;
+            }
+            const bool clause = is_clause_mark(rest[cut - 1]) || rest[cut - 1] == L'\u060C';
+            out.push_back({span.offset + start, cut, false, static_cast<uint8_t>(join_prev | (clause ? 0 : 1))});
+            join_prev = clause ? 0 : 2;
+            prev = text_weight(rest.substr(0, cut));
+            size_t next = cut;
+            while (next < rest.size() && is_text_space(rest[next])) ++next;
+            start += next;
+        }
+        if (static_cast<double>(prev) * quick_.growth >= static_cast<double>(max_weight_)) on = false;   // sentence-sized from here on
+    }
+    spans = std::move(out);
 }
 
 // A new step takes the bookmarks waiting for one, at its start.
@@ -268,6 +313,12 @@ std::vector<SpeakStep> build_steps(const std::vector<PlanItem>& plan, size_t max
     return builder.finish();
 }
 
+std::vector<SpeakStep> build_steps(const std::vector<PlanItem>& plan, size_t max_weight, const QuickStartCut& quick) {
+    StepBuilder builder(max_weight, quick);
+    for (const PlanItem& item : plan) builder.add(item);
+    return builder.finish();
+}
+
 SkipPlan plan_sentence_skip(const std::vector<SkipPiece>& pieces, size_t first, bool current, long count) {
     SkipPlan plan;
     size_t i = first;
@@ -306,13 +357,13 @@ bool continues(const SpeakStep& before, const SpeakStep& step) {
 } // namespace
 
 std::vector<std::wstring> spoken_texts(const std::vector<SpeakStep>& steps, const TextRules& rules, bool english_voice,
-                                       const BiasDictionary* bias) {
+                                       const BiasDictionary* bias, std::string_view language) {
     std::vector<std::wstring> said(steps.size());
     RunState run;   // the repeated symbol, the symbol run, the letter run, the word and the link the piece before ended in
     for (size_t i = 0; i < steps.size(); ++i) {
         if (steps[i].kind != SpeakStep::Kind::Piece) continue;
         if (i == 0 || !continues(steps[i - 1], steps[i])) run = RunState{};
-        said[i] = apply_text_rules(steps[i].text, rules, english_voice, &run, bias);
+        said[i] = apply_text_rules(steps[i].text, rules, english_voice, &run, bias, language);
     }
     return said;
 }

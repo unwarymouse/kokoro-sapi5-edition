@@ -20,6 +20,8 @@ public:
         std::function<void()> changed;                     // a control changed: the main dialog recomputes Apply
         std::function<void(const std::wstring&)> status;   // a line for the status bar
         std::function<std::wstring()> test_sentence;   // Test voice pressed: the main dialog ends a Speak still running and gives the Test group's sentence
+        // A voice was selected: the sample sentence in its language, which the main dialog shows unless the user typed their own
+        std::function<void(const std::wstring&)> offer_sample;
     };
     // `ctx` must outlive the page.
     HWND create(HINSTANCE instance, HWND parent, const DialogContext& ctx, Events events);
@@ -36,6 +38,8 @@ public:
     std::wstring active_name() const;         // the active voice's display name; its id when it is not in the catalogue
     void stop_test();                         // ends a running Test voice: "Test stopped." (Stop, Speak)
     size_t last_test_samples() const { return last_test_samples_; }   // of the last test that ended (the self-test)
+    const std::vector<ListedVoice>& voices() const { return voices_; }   // in list order (the self-test)
+    void sort_by(VoiceColumn column);   // a click on the column's heading: by it, the other way round when it already is
     bool test_running() const { return tester_.running(); }   // a Test voice started and not ended yet (the self-test)
 
 private:
@@ -47,6 +51,7 @@ private:
     void fill_list(const std::wstring& select_id);
     void reload_catalogue(std::vector<std::wstring>& problems);   // reads voices.json again into catalogue_ and voices_
     void mark_active();
+    void show_sort_arrow();
     void show_speed();
     void show_boost();
     void update_buttons();
@@ -69,6 +74,9 @@ private:
     VoiceTester tester_;                    // Test voice
     std::wstring testing_name_;             // the display name of the voice the test speaks with
     size_t last_test_samples_ = 0;
+    VoiceColumn sort_column_ = VoiceColumn::language;   // the list's order
+    bool sort_ascending_ = true;
+    int offered_row_ = -1;                  // the row whose sample sentence was last offered
 };
 
 } // namespace kokoro_sapi::settings

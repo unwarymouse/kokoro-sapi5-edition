@@ -1,5 +1,5 @@
-// The Voice tab of the settings window (spec 3.3, 3.3b): the voices of the catalogue, speed, volume boost, sentence
-// pause; Test voice, Refresh.
+// The Voice tab of the settings window (spec 3.3, 3.3b): the voices of the catalogue (sortable by each column, by
+// language at first), the active one named above the list; speed, volume boost, sentence pause; Test voice, Refresh.
 #include "voice_page.h"
 #include <commctrl.h>
 #include <windowsx.h>
@@ -105,17 +105,12 @@ void VoicePage::init_controls() {
     add_list_column(list, 0, L"Voice", 150);   // room for "Isabella (active)"
     add_list_column(list, 1, L"Language", 170);
     add_list_column(list, 2, L"Gender", 70);
-    add_list_column(list, 3, L"Quality", 80);
+    add_list_column(list, 3, L"Quality", 70);
     set_trackbar_range(item(IDC_SPEED), -kSpeedMax, kSpeedMax, 5, 5);   // arrows 0.1x, Page Up/Down 0.5x
     set_trackbar_range(item(IDC_BOOST), 0, 200, 25, 10);
-    // Piper's speaker and noise controls stay in the template for now (phase 4 redoes this tab), always disabled:
-    // Kokoro has one speaker per voice and no noise inputs, and no setting stands behind them.
-    set_trackbar_range(item(IDC_NOISE_SCALE), 0, 100, 0, 10);
-    set_trackbar_range(item(IDC_NOISE_W), 0, 100, 0, 10);
-    CheckDlgButton(hwnd_, IDC_NOISE_DEFAULT, BST_CHECKED);
-    for (const int id : {IDC_SPEAKER_LABEL, IDC_SPEAKER, IDC_NOISE_DEFAULT, IDC_NOISE_SCALE_LABEL, IDC_NOISE_SCALE,
-                         IDC_NOISE_W_LABEL, IDC_NOISE_W})
-        enable_control(item(id), false);
+    // QuickStart's levels (settings.h), in their order: how soon a Speak starts to sound.
+    for (const wchar_t* level : {L"Off: the whole first sentence first", L"Balanced: start after a few words", L"Fastest: start at once"})
+        ComboBox_AddString(item(IDC_QUICK_START), level);
     SendMessageW(item(IDC_PAUSE_SPIN), UDM_SETRANGE32, 0, kMaxPauseMs);
     Edit_LimitText(item(IDC_PAUSE), 4);
 }
@@ -138,6 +133,7 @@ void VoicePage::load(std::vector<std::wstring>& problems) {
     set_trackbar_pos(item(IDC_SPEED), stored.speed);
     set_trackbar_pos(item(IDC_BOOST), stored.volume_boost);
     SetDlgItemInt(hwnd_, IDC_PAUSE, static_cast<UINT>(stored.sentence_pause_ms), FALSE);
+    ComboBox_SetCurSel(item(IDC_QUICK_START), stored.quick_start);
     fill_list(active_id_);
     show_speed();
     show_boost();
@@ -168,6 +164,8 @@ UserSettings VoicePage::read() const {
     BOOL ok = FALSE;
     const UINT pause = GetDlgItemInt(hwnd_, IDC_PAUSE, &ok, FALSE);
     if (ok) s.sentence_pause_ms = static_cast<int>(std::min<UINT>(pause, kMaxPauseMs));   // blank: as stored
+    const int quick = ComboBox_GetCurSel(item(IDC_QUICK_START));
+    if (quick >= 0) s.quick_start = quick;
     return s;
 }
 
@@ -197,6 +195,9 @@ INT_PTR VoicePage::on_command(int id, int code) {
             show_boost();
             events_.changed();
             break;
+        case IDC_QUICK_START:
+            if (code == CBN_SELCHANGE) events_.changed();
+            break;
         case IDC_PAUSE:
             if (code == EN_CHANGE) {
                 events_.changed();
@@ -216,7 +217,19 @@ INT_PTR VoicePage::on_command(int id, int code) {
 INT_PTR VoicePage::on_notify(const NMHDR* header) {
     if (header->idFrom != IDC_VOICE_LIST) return FALSE;
     if (header->code == LVN_ITEMCHANGED) {
-        if (reinterpret_cast<const NMLISTVIEW*>(header)->uChanged & LVIF_STATE) update_buttons();
+        if (reinterpret_cast<const NMLISTVIEW*>(header)->uChanged & LVIF_STATE) {
+            update_buttons();
+            const int selected = selected_index();
+            if (selected >= 0 && selected != offered_row_ && events_.offer_sample) {   // the Test group's sentence follows the voice's language
+                offered_row_ = selected;
+                events_.offer_sample(sample_sentence(voices_[static_cast<size_t>(selected)].info.language));
+            }
+        }
+        return TRUE;
+    }
+    if (header->code == LVN_COLUMNCLICK) {
+        const int column = reinterpret_cast<const NMLISTVIEW*>(header)->iSubItem;
+        if (column >= 0 && column <= 3) sort_by(static_cast<VoiceColumn>(column));
         return TRUE;
     }
     if (header->code == NM_DBLCLK) {
@@ -238,9 +251,33 @@ std::wstring VoicePage::list_name(const ListedVoice& voice) const {
     return same_id(voice.info.id, active_id_) ? voice.info.name + L" (active)" : voice.info.name;
 }
 
+void VoicePage::sort_by(VoiceColumn column) {
+    sort_ascending_ = column == sort_column_ ? !sort_ascending_ : true;
+    sort_column_ = column;
+    const int selected = selected_index();
+    const std::wstring keep = selected >= 0 ? voices_[static_cast<size_t>(selected)].info.id : active_id_;
+    sort_voices(voices_, sort_column_, sort_ascending_);
+    fill_list(keep);
+}
+
+// The header's arrow on the column the list is sorted by (HDF_SORTUP / HDF_SORTDOWN), none on the others.
+void VoicePage::show_sort_arrow() {
+    const HWND header = ListView_GetHeader(item(IDC_VOICE_LIST));
+    for (int i = 0; i < Header_GetItemCount(header); ++i) {
+        HDITEMW column{};
+        column.mask = HDI_FORMAT;
+        Header_GetItem(header, i, &column);
+        column.fmt &= ~(HDF_SORTUP | HDF_SORTDOWN);
+        if (i == static_cast<int>(sort_column_)) column.fmt |= sort_ascending_ ? HDF_SORTUP : HDF_SORTDOWN;
+        Header_SetItem(header, i, &column);
+    }
+}
+
 void VoicePage::fill_list(const std::wstring& select_id) {
     const HWND list = item(IDC_VOICE_LIST);
+    offered_row_ = -1;   // rows move: the selection below offers its voice's sample again (the same one, unless the voice changed)
     ListView_DeleteAllItems(list);
+    show_sort_arrow();
     int select = -1, active = -1;
     for (size_t i = 0; i < voices_.size(); ++i) {
         const ListedVoice& v = voices_[i];
@@ -262,16 +299,21 @@ void VoicePage::fill_list(const std::wstring& select_id) {
         ListView_SetItemState(list, select, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
         ListView_EnsureVisible(list, select, FALSE);
     }
+    mark_active();
     update_buttons();
 }
 
-// The "(active)" marker follows active_id_ without rebuilding the list (a screen reader keeps its place).
+// The "(active)" marker follows active_id_ without rebuilding the list (a screen reader keeps its place), and the line
+// above the list names the active voice whatever row is in view.
 void VoicePage::mark_active() {
     const HWND list = item(IDC_VOICE_LIST);
     for (size_t i = 0; i < voices_.size(); ++i) {
         const std::wstring name = list_name(voices_[i]);
         ListView_SetItemText(list, static_cast<int>(i), 0, const_cast<LPWSTR>(name.c_str()));
     }
+    const ListedVoice* active = find(active_id_);
+    const std::wstring line = active ? L"Active voice: " + active->info.name + L", " + active->language_label : std::wstring();
+    SetDlgItemTextW(hwnd_, IDC_ACTIVE_VOICE, line.c_str());
 }
 
 // The value label beside each trackbar, and the same words as the trackbar's accessible value: on its own a trackbar
@@ -309,7 +351,8 @@ std::wstring VoicePage::active_name() const {
     return v ? v->info.name : active_id_;
 }
 
-// Test voice (spec 3.3b): the Test group's sentence, spoken as typed with the selected voice and the page's values as
+// Test voice (spec 3.3b): the Test group's sentence (the selected voice's sample sentence unless the user typed one),
+// spoken as typed with the selected voice and the page's values as
 // they stand, straight through the host. The main dialog ends a Speak first (events_.test_sentence).
 void VoicePage::test_selected() {
     const int selected = selected_index();

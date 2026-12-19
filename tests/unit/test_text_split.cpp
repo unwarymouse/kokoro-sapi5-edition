@@ -26,6 +26,9 @@ TEST_CASE("plain sentences") {
 
 TEST_CASE("abbreviations and single letters do not end a sentence") {
     CHECK(pieces_of(L"Dr. Smith lives at 5 St. James St. in the U.S. today.").size() == 1);
+    CHECK(pieces_of(L"La Sra. Ruiz y la Dra. Gil llegaron.").size() == 1);   // the titles of the other languages
+    CHECK(pieces_of(L"Il Dott. Bianchi e il Sig. Rossi sono qui.").size() == 1);
+    CHECK(pieces_of(L"Mme. Dubois est l\u00e0.").size() == 1);
     CHECK(pieces_of(L"See e.g. the manual. Then stop.").size() == 2);
     CHECK(pieces_of(L"Item No. 5 is here. Done.").size() == 2);
     CHECK(pieces_of(L"I didn't. She did.").size() == 2);                    // an apostrophe does not split a letter run
@@ -364,4 +367,70 @@ TEST_CASE("a hard cut falls between characters: not inside a flag or an emoji ZW
     // A character heavier than the budget: cut where the budget ran out, as before.
     CHECK(pieces_of(L"e\u0301\u0301\u0301\u0301\u0301\u0301", 3) ==
           std::vector<std::wstring>{L"e\u0301\u0301", L"\u0301\u0301\u0301", L"\u0301"});
+}
+
+TEST_CASE("quick_cut: at a clause mark first, then before a function word, then at a word boundary") {
+    const std::wstring_view a = L"When the download has finished, open the folder and run the installer.";
+    CHECK(a.substr(0, quick_cut(a, 26, 4, "en-US")) == L"When the download has finished,");
+    const std::wstring_view b = L"The old lighthouse keeper climbed the narrow spiral staircase every evening at dusk";
+    const size_t cb = quick_cut(b, 26, 4, "en-US");
+    REQUIRE(cb > 0);
+    CHECK(b.substr(0, cb) == L"The old lighthouse keeper");   // a plain boundary: no mark, no function word near 26
+    const std::wstring_view c = L"El viejo guardián del faro subía cada tarde la estrecha escalera de caracol para encender la lámpara";
+    const size_t cc = quick_cut(c, 40, 4, "es-ES");
+    REQUIRE(cc > 0);
+    CHECK(c.substr(cc + 1).starts_with(L"de "));   // before a Spanish preposition
+    CHECK(quick_cut(L"Too short to cut at all.", 10, 4, "en-US") == 0);   // fewer than 4 words on a side
+    CHECK(quick_cut(L"anything", 0, 4, "en-US") == 0);                    // no target
+}
+
+TEST_CASE("quick_cut: never after a determiner, an abbreviation or inside quotes, never between digits, never before a Hindi postposition") {
+    for (size_t target = 8; target <= 60; target += 4) {
+        const std::wstring_view a = L"We saw the big red barn and the old mill beside the river near the bridge today";
+        const size_t ca = quick_cut(a, target, 4, "en-US");
+        if (ca) {
+            CHECK_FALSE(a.substr(0, ca).ends_with(L" the"));
+            CHECK_FALSE(a.substr(ca + 1).starts_with(L"that"));
+        }
+        const std::wstring_view b = L"Yesterday Dr. Smith and Prof. Jones counted 1 000 000 birds over the wide green fields";
+        const size_t cb = quick_cut(b, target, 4, "en-US");
+        if (cb) {
+            CHECK(b[cb - 1] != L'.');
+            CHECK_FALSE((std::iswdigit(b[cb - 1]) && std::iswdigit(b[cb + 1])));
+        }
+        const std::wstring_view c = L"He said \"this is a rather long quoted phrase here\" and then left the room very quietly";
+        const size_t cq = quick_cut(c, target, 4, "en-US");
+        if (cq) {
+            const size_t open = c.find(L'"'), close = c.rfind(L'"');
+            CHECK_FALSE((cq > open && cq < close));
+        }
+        // raam ne kitaab mez par rakhi aur phir ghar ke andar chala gaya
+        const std::wstring_view d = L"\u0930\u093e\u092e \u0928\u0947 \u0915\u093f\u0924\u093e\u092c \u092e\u0947\u091c \u092a\u0930 \u0930\u0916\u0940 "
+                                    L"\u0914\u0930 \u092b\u093f\u0930 \u0918\u0930 \u0915\u0947 \u0905\u0902\u0926\u0930 \u091a\u0932\u093e \u0917\u092f\u093e";
+        const size_t cd = quick_cut(d, target, 3, "hi-IN");
+        if (cd) {
+            const std::wstring_view next = d.substr(cd + 1);
+            for (const std::wstring_view post : {L"\u0928\u0947 ", L"\u092a\u0930 ", L"\u0915\u0947 "}) CHECK_FALSE(next.starts_with(post));
+        }
+    }
+}
+
+TEST_CASE("quick_start_cut: off, balanced, fastest") {
+    CHECK(quick_start_cut(0, "en-US").first_over == 0);
+    const QuickStartCut balanced = quick_start_cut(1, "es-ES"), fastest = quick_start_cut(2, "es-ES");
+    CHECK(balanced.first_over > 0);
+    CHECK(fastest.first_target < balanced.first_target);
+    CHECK(balanced.language == "es-ES");
+    CHECK(quick_start_cut(9, "en-US").first_target == balanced.first_target);   // anything else: balanced
+}
+
+TEST_CASE("quick_cut: an auxiliary stays with its verb") {
+    const std::wstring_view a = L"La r\u00e9union a \u00e9t\u00e9 d\u00e9plac\u00e9e \u00e0 jeudi apr\u00e8s-midi \u00e0 quinze heures.";
+    const size_t ca = quick_cut(a, 16, 4, "fr-FR");
+    REQUIRE(ca > 0);
+    CHECK_FALSE(a.substr(0, ca).ends_with(L"\u00e9t\u00e9"));
+    const std::wstring_view b = L"The meeting has been moved to Thursday afternoon at three o'clock.";
+    const size_t cb = quick_cut(b, 16, 4, "en-US");
+    REQUIRE(cb > 0);
+    CHECK_FALSE(b.substr(0, cb).ends_with(L"been"));
 }

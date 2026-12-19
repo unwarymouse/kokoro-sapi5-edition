@@ -499,17 +499,17 @@ TEST_CASE("ordinal_words 1..99") {
 TEST_CASE("roman numerals through apply_text_rules: before the number rule, English voices, the switch") {
     TextRules rules;
     CHECK(rules.roman_numerals);   // on by default
-    CHECK(apply_text_rules(L"Super Bowl LVIII", rules, true) == L"Super Bowl fifty eight");
-    CHECK(apply_text_rules(L"Chapter IV has 12 pages", rules, true) == L"Chapter four has twelve pages");
+    CHECK(apply_text_rules(L"Super Bowl LVIII", rules, true) == L"Super Bowl 58");   // the English G2P reads the digits
+    CHECK(apply_text_rules(L"Chapter IV has 12 pages", rules, true) == L"Chapter 4 has 12 pages");
     CHECK(apply_text_rules(L"Henry VIII", rules, true) == L"Henry the eighth");
     CHECK(apply_text_rules(L"an IV drip", rules, true) == L"an I V drip");
     CHECK(apply_text_rules(L"Super Bowl LVIII", rules, false) == L"Super Bowl LVIII");   // a voice that is not English
     rules.numbers = false;
-    CHECK(apply_text_rules(L"Super Bowl LVIII", rules, true) == L"Super Bowl 58");      // eSpeak NG reads the digits
+    CHECK(apply_text_rules(L"Super Bowl LVIII", rules, true) == L"Super Bowl 58");      // the same without the number rule
     rules.roman_numerals = false;
     CHECK(apply_text_rules(L"Super Bowl LVIII", rules, true) == L"Super Bowl LVIII");
     rules.numbers = true;
-    CHECK(apply_text_rules(L"Super Bowl LVIII and 12", rules, true) == L"Super Bowl LVIII and twelve");
+    CHECK(apply_text_rules(L"Super Bowl LVIII and -12", rules, true) == L"Super Bowl LVIII and minus 12");
 }
 
 // The rule runs right after the user's replacements and before the bias (1.6b): the bias spells acronyms as single
@@ -532,31 +532,31 @@ TEST_CASE("roman numerals through apply_text_rules with the shipped bias diction
     // Common: the bias's spelled letters stay letters.
     CHECK(said(L"ID", L"common") == L"I D");   // the shipped file is the one loaded
     CHECK(said(L"Category ID", L"common") == L"Category I D");
-    CHECK(said(L"Scene ID 42", L"common") == L"Scene I D forty two");
+    CHECK(said(L"Scene ID 42", L"common") == L"Scene I D 42");
     CHECK(said(L"Level VIP rewards", L"common") == L"Level V I P rewards");
     CHECK(said(L"Level IQ", L"common") == L"Level I Q");
     CHECK(said(L"Enter the Type ID and the Section ID.", L"common") == L"Enter the Type I D and the Section I D.");
-    CHECK(said(L"Chapter IV", L"common") == L"Chapter four");
+    CHECK(said(L"Chapter IV", L"common") == L"Chapter 4");
     // Medical: "iv" is spelled by the bias, but the rule has read the numeral first.
     CHECK(said(L"an iv", L"medical") == L"an I V");
-    CHECK(said(L"Phase IV trial", L"medical") == L"Phase four trial");
+    CHECK(said(L"Phase IV trial", L"medical") == L"Phase 4 trial");
     CHECK(said(L"King Henry IV", L"medical") == L"King Henry the fourth");
-    CHECK(said(L"Schedule IV drugs", L"medical") == L"Schedule four drugs");
+    CHECK(said(L"Schedule IV drugs", L"medical") == L"Schedule 4 drugs");
     // Computers: "vi" is the editor for the bias.
     CHECK(said(L"vi", L"computers") == L"V I");
-    CHECK(said(L"Chapter VI", L"computers") == L"Chapter six");
+    CHECK(said(L"Chapter VI", L"computers") == L"Chapter 6");
     CHECK(said(L"Henry VI", L"computers") == L"Henry the sixth");
-    CHECK(said(L"Final Fantasy VI", L"computers") == L"Final Fantasy six");
+    CHECK(said(L"Final Fantasy VI", L"computers") == L"Final Fantasy 6");
 }
 
 TEST_CASE("roman numerals through apply_text_rules: the rules before it") {
     TextRules rules;
     // The repeated-letters rule runs first and keeps three of a letter: "IIII" reaches the rule as "III".
-    CHECK(apply_text_rules(L"Chapter IIII", rules, true) == L"Chapter three");
+    CHECK(apply_text_rules(L"Chapter IIII", rules, true) == L"Chapter 3");
     // A replacement of the user's that spells a word: a single capital letter after the numeral keeps it a letter.
     rules.replacements = {{L"ID", L"I D", true}};
     CHECK(apply_text_rules(L"Chapter ID", rules, true) == L"Chapter I D");
-    CHECK(apply_text_rules(L"Chapter I", rules, true) == L"Chapter one");
+    CHECK(apply_text_rules(L"Chapter I", rules, true) == L"Chapter 1");
 }
 
 // Markdown emphasis marks (* _ ~ and the backtick) around a word or a numeral are looked through (1.6, Task 26): they are
@@ -611,8 +611,8 @@ TEST_CASE("roman numerals through apply_text_rules: emphasis marks after the sym
     CHECK(apply_text_rules(L"**Category I D**", rules, true) == L"*Category I D*");
     CHECK(apply_text_rules(L"an IV_drip line", rules, true) == L"an IV_drip line");
     CHECK(apply_text_rules(L"an __IV__ drip", rules, true) == L"an _I V_ drip");
-    rules.numbers = true;    // the defaults: the number rule reads them
-    CHECK(apply_text_rules(L"**World War I** began", rules, true) == L"*World War one* began");
+    rules.numbers = true;    // the defaults: the number rule leaves them to the English G2P
+    CHECK(apply_text_rules(L"**World War I** began", rules, true) == L"*World War 1* began");
     const std::wstring install = (std::filesystem::path(TEST_REPO_ROOT) / L"data").wstring();
     BiasCache cache;
     std::string problem;
@@ -620,5 +620,5 @@ TEST_CASE("roman numerals through apply_text_rules: emphasis marks after the sym
     REQUIRE_MESSAGE(problem.empty(), problem);
     REQUIRE(common != nullptr);
     CHECK(apply_text_rules(L"**Category ID**", rules, true, nullptr, common) == L"*Category I D*");   // spelled by the bias
-    CHECK(apply_text_rules(L"**Chapter IV**", rules, true, nullptr, common) == L"*Chapter four*");
+    CHECK(apply_text_rules(L"**Chapter IV**", rules, true, nullptr, common) == L"*Chapter 4*");
 }

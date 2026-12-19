@@ -34,11 +34,12 @@ public:
     // Synthesizes `text` (UTF-8, one piece) in `voice_id` at `speed` (clamped to rate_map.h's 0.5..2.0). on_audio
     // receives the audio in order, in chunks of any size >= 1 sample, on this thread; `stop` is polled between chunks
     // (true: the client cancelled or left). Returns a proto::DoneStatus: kDoneOk, kDoneCancelled (cancel() or `stop`),
-    // or kDoneError with `error` set. Empty text is kDoneOk with no audio.
+    // or kDoneError with `error` set. Empty text is kDoneOk with no audio. `flags`: the request's (protocol.h
+    // kSynthJoinNext, kSynthJoinPrev: less silence kept at that end of the audio).
     virtual uint32_t synthesize(const std::string& voice_id, const std::string& text, float speed,
                                 const std::function<bool()>& stop,
                                 const std::function<void(std::vector<int16_t>&& pcm)>& on_audio,
-                                std::string& error) = 0;
+                                std::string& error, uint32_t flags = 0) = 0;
 };
 
 // Phase 1's backend: silence, 50 ms per code point of text (none for text of whitespace only) at 24 kHz divided by
@@ -47,13 +48,15 @@ public:
 // no espeak-ng data.
 std::unique_ptr<ISynthBackend> make_stub_backend();
 
-// The real backend (kokoro_backend.cpp): text -> phonemes (eSpeak NG for the voice's language through misaki's
-// mapping; English through the lexicon G2P when it is linked, g2p.h) -> tokens -> the Kokoro model on ONNX Runtime
-// (kokoro_model.h) -> 24 kHz audio, its leading and trailing near-silence trimmed (audio_trim.h). Needs
+// The real backend (kokoro_backend.cpp): text -> phonemes (g2p.h: English through misaki's lexicons with eSpeak NG for
+// unknown words, the other languages through eSpeak NG and misaki's mapping) -> tokens -> the Kokoro model on ONNX
+// Runtime (kokoro_model.h) -> 24 kHz audio, its leading and trailing near-silence trimmed (audio_trim.h). Needs
 // <model_dir>\kokoro-v1.0.onnx, <model_dir>\voices\<id>.bin, voices.json, the espeak-ng data and onnxruntime.dll
-// beside the exe. A text of more than 510 tokens runs as several inferences, cut at punctuation or a space. Each
-// request is logged on one line (see tools/analyze_host_log.py):
-//   "synth <voice>: <n> chars, <n> tokens, <n> runs, audio <ms> ms, synth <ms> ms, first audio <ms> ms, rtf <x>"
+// beside the exe; <model_dir>\lexicon\*.json for English (without them English falls back to eSpeak NG alone, which
+// the name says). English runs the model once per chunk of the G2P (at most 510 phonemes, cut at punctuation as the
+// reference does); any text still longer than 510 tokens runs as several inferences, cut at punctuation or a space.
+// Each request is logged on one line (see tools/analyze_host_log.py):
+//   "synth <voice>: <n> chars, <n> tokens, <n> runs, audio <ms> ms, synth <ms> ms, g2p <ms> ms, first audio <ms> ms, rtf <x>"
 std::unique_ptr<ISynthBackend> make_kokoro_backend();
 
 } // namespace kokoro_sapi::host

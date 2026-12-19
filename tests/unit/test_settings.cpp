@@ -10,23 +10,27 @@ TEST_CASE("defaults when nothing is stored") {
     CHECK(s.active_voice.empty()); CHECK(s.speed == 0);
     CHECK(s.sentence_pause_ms == 200); CHECK_FALSE(s.debug); CHECK(s.volume_boost == 100);
     CHECK(s.threads == 0);
-    CHECK(s.quick_start);
+    CHECK(s.quick_start == 1);
 }
 
-TEST_CASE("QuickStart: 0 turns the early cut off, never written by save") {
+TEST_CASE("QuickStart: 0 off, 1 balanced, 2 fastest, anything else balanced; written by save") {
     delete_user_settings(kTestKey);
     const auto store = [](DWORD v) {
         return RegSetKeyValueW(HKEY_CURRENT_USER, kTestKey, L"QuickStart", REG_DWORD, &v, sizeof v) == ERROR_SUCCESS;
     };
-    REQUIRE(store(0));
-    CHECK(load_user_settings(kTestKey).quick_start == false);
-    REQUIRE(store(1));
-    CHECK(load_user_settings(kTestKey).quick_start);
-    REQUIRE(store(0));
+    for (const DWORD v : {0u, 1u, 2u}) {
+        REQUIRE(store(v));
+        CHECK(load_user_settings(kTestKey).quick_start == static_cast<int>(v));
+    }
+    REQUIRE(store(7));
+    CHECK(load_user_settings(kTestKey).quick_start == 1);
     UserSettings s = load_user_settings(kTestKey);
-    s.quick_start = true;   // whatever the struct holds, save leaves the stored value alone
+    s.quick_start = 2;
     REQUIRE(save_user_settings(s, kTestKey));
-    CHECK(load_user_settings(kTestKey).quick_start == false);
+    CHECK(load_user_settings(kTestKey).quick_start == 2);
+    s.quick_start = 0;
+    REQUIRE(save_user_settings(s, kTestKey));
+    CHECK(load_user_settings(kTestKey).quick_start == 0);
     delete_user_settings(kTestKey);
 }
 

@@ -62,7 +62,7 @@ UserSettings load_user_settings(const wchar_t* subkey, HKEY root) {
     if (auto v = read_dword(key.h, L"Debug")) s.debug = *v != 0;
     if (auto v = read_dword(key.h, L"VolumeBoost")) s.volume_boost = std::clamp(static_cast<int>(*v), 0, 200);
     if (auto v = read_dword(key.h, L"Threads")) s.threads = *v <= kMaxSynthThreads ? static_cast<int>(*v) : 0;
-    if (auto v = read_dword(key.h, L"QuickStart")) s.quick_start = *v != 0;
+    if (auto v = read_dword(key.h, L"QuickStart")) s.quick_start = *v <= 2 ? static_cast<int>(*v) : 1;
     return s;
 }
 
@@ -74,7 +74,8 @@ bool save_user_settings(const UserSettings& s, const wchar_t* subkey, HKEY root)
         && write_dword(key.h, L"Speed", static_cast<DWORD>(s.speed))
         && write_dword(key.h, L"SentencePauseMs", static_cast<DWORD>(s.sentence_pause_ms))
         && write_dword(key.h, L"Debug", s.debug ? 1u : 0u)
-        && write_dword(key.h, L"VolumeBoost", static_cast<DWORD>(s.volume_boost));
+        && write_dword(key.h, L"VolumeBoost", static_cast<DWORD>(s.volume_boost))
+        && write_dword(key.h, L"QuickStart", static_cast<DWORD>(s.quick_start));
 }
 
 bool delete_user_settings(const wchar_t* subkey, HKEY root) {

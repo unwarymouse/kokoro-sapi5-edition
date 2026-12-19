@@ -1,5 +1,6 @@
 #include <doctest.h>
 #include <string>
+#include "protocol.h"
 #include "speak_plan.h"
 
 using namespace kokoro_sapi;
@@ -493,4 +494,45 @@ TEST_CASE("plan_sentence_skip: spell-out, silent and skipped pieces") {
     CHECK(after_earlier.drop.empty()); CHECK(after_earlier.skipped == 1);   // resumes at the third piece
     const SkipPlan two_after = plan_sentence_skip(s, 1, true, 2);
     CHECK(two_after.drop == std::vector<size_t>{2}); CHECK(two_after.skipped == 2);
+}
+
+TEST_CASE("build_steps with QuickStart: short, then longer parts of one sentence, offsets kept, joins flagged") {
+    const std::wstring text = L"The old lighthouse keeper climbed the narrow spiral staircase every evening at dusk to light the great lamp "
+                              L"that guided the fishing boats safely home through the rocky waters of the bay. Then he slept.";
+    const auto steps = build_steps({text_item(text.c_str(), 10)}, 200, quick_start_cut(1, "en-US"));
+    REQUIRE(steps.size() >= 3);
+    CHECK(steps[0].text == L"The old lighthouse keeper");
+    CHECK_FALSE(steps[0].sentence_end);
+    CHECK(steps[0].synth_flags == proto::kSynthJoinNext);                       // a plain cut: the next part goes on from it
+    CHECK((steps[1].synth_flags & proto::kSynthJoinPrev) != 0);
+    CHECK(text_weight(steps[1].text) > text_weight(steps[0].text));            // growing
+    std::wstring joined;
+    size_t end = 10;
+    for (const SpeakStep& s : steps) {
+        CHECK(s.src_offset >= end);                                             // offsets rise, into the original text
+        CHECK(text.substr(s.src_offset - 10, s.text.size()) == s.text);
+        end = s.src_offset + s.src_length;
+        joined += (joined.empty() ? L"" : L" ") + s.text;
+    }
+    CHECK(joined == text);
+    CHECK(steps.back().text == L"Then he slept.");
+    CHECK(steps.back().sentence_end);
+    // A skip of one sentence from the first piece drops every part of the first sentence.
+    std::vector<SkipPiece> view;
+    for (const SpeakStep& s : steps) view.push_back({s.sentence_end, false});
+    const SkipPlan skip = plan_sentence_skip(view, 0, false, 1);
+    CHECK(skip.skipped == 1);
+    CHECK(skip.drop.size() == steps.size() - 1);
+    // Off: as build_steps without a cut.
+    const auto off = build_steps({text_item(text.c_str(), 10)}, 200, quick_start_cut(0, "en-US"));
+    const auto plain = build_steps({text_item(text.c_str(), 10)}, 200, 0, 20);
+    REQUIRE(off.size() == plain.size());
+    for (size_t i = 0; i < off.size(); ++i) CHECK(off[i].text == plain[i].text);
+    // A cut after a clause mark keeps the usual silence (no join flags).
+    const auto clause = build_steps({text_item(L"When the download has finished, open the folder and run the installer.", 0)}, 200,
+                                    quick_start_cut(1, "en-US"));
+    REQUIRE(clause.size() == 2);
+    CHECK(clause[0].text == L"When the download has finished,");
+    CHECK(clause[0].synth_flags == 0);
+    CHECK(clause[1].synth_flags == 0);
 }

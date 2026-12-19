@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <fstream>
 #include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -20,6 +21,8 @@
 #include <json.hpp>
 #include "audio_trim.h"
 #include "espeak_g2p.h"
+#include "g2p.h"
+#include "g2p_en.h"
 #include "paths.h"
 #include "phonemizer.h"
 #include "protocol.h"
@@ -274,7 +277,7 @@ TEST_CASE("end to end: the eSpeak fallback for out-of-vocabulary English words")
     CHECK(same == total);
 }
 
-TEST_CASE("for information: English sentences through eSpeak alone (the stand-in until the lexicon G2P)") {
+TEST_CASE("for information: English sentences through eSpeak alone (the path without the lexicons)") {
     require_espeak();
     for (const char* name : {"en-us", "en-gb"}) {
         const json fx = load_fixture(name);
@@ -288,6 +291,189 @@ TEST_CASE("for information: English sentences through eSpeak alone (the stand-in
         }
         std::printf("  English through eSpeak alone, %s: %zu/%zu sentences identical to misaki's\n", name, same, n);
     }
+}
+
+// ---- English: the host's text-to-phoneme path (g2p.h: misaki's lexicons, the linked eSpeak NG for unknown words) ----
+
+namespace {
+const VoiceCatalogue& catalogue() {
+    static const VoiceCatalogue c = [] {
+        VoiceCatalogue out;
+        std::string error;
+        REQUIRE_MESSAGE(load_voice_catalogue(catalogue_path(g_model_dir), out, error), error);
+        return out;
+    }();
+    return c;
+}
+VoiceInfo voice_info(const char* id) {
+    const VoiceInfo* v = catalogue().find(to_utf16(id));
+    REQUIRE(v != nullptr);
+    return *v;
+}
+// The host's G2P on the real lexicons of <model dir>\lexicon, both dialects loaded.
+G2P& english_g2p() {
+    static G2P g;
+    static const bool loaded = [] {
+        require_espeak();
+        g.load(join_path(g_model_dir, kLexiconFolderName), false);
+        REQUIRE_MESSAGE(g.lexicon_ready(false), g.describe());
+        REQUIRE_MESSAGE(g.lexicon_ready(true), g.describe());
+        return true;
+    }();
+    (void)loaded;
+    return g;
+}
+std::string joined(const std::vector<std::string>& chunks) {
+    std::string out;
+    for (const std::string& c : chunks) out += (out.empty() ? "" : " ") + c;
+    return out;
+}
+} // namespace
+
+// Fixture sentences (id, dialect) whose phonemes through the linked eSpeak NG differ from those through the
+// reference's recorded eSpeak NG 1.52.0 answers (g2p_en_test's fake fallback), because this eSpeak NG (the pinned commit
+// 212928b with patches/espeak-ng) phonemizes an out-of-vocabulary word differently: id -> the word and why. Each was
+// diagnosed from the word's two answers, which the test prints. Any other difference is a bug.
+const std::map<std::string, std::string> kKnownEnglishFallbackDifferences = {
+};
+
+TEST_CASE("end to end: English sentences through the lexicons and the linked eSpeak NG") {
+    G2P& g = english_g2p();
+    // The same pipeline with the fallback answered from the reference's recorded eSpeak output (en-oracle-fixtures'
+    // fallback map, the fixtures' fallback_calls, en-oov-words.json, first answer kept), as g2p_en_test's fake fallback
+    // answers it for these sentences: a difference to the real run can only come from eSpeak NG.
+    std::map<std::string, std::string> recorded[2];
+    const json oov = load_fixture("en-oov-words");
+    const json oracle = load_fixture("en-oracle-fixtures");
+    for (const char* name : {"en-us", "en-gb"}) {
+        const int d = std::string(name) == "en-gb";
+        for (const auto& [k, v] : oracle["fallback"][name].items())
+            if (v.is_string()) recorded[d].emplace(k, v.get<std::string>());
+        for (const auto& s : load_fixture(name))
+            for (const auto& c : s["fallback_calls"])
+                if (c["phonemes"].is_string()) recorded[d].emplace(c["text"].get<std::string>(), c["phonemes"].get<std::string>());
+        for (const auto& w : oov)
+            if (w[name]["fallback_phonemes"].is_string())
+                recorded[d].emplace(w["word"].get<std::string>(), w[name]["fallback_phonemes"].get<std::string>());
+    }
+    g2p_en::EnglishG2P fake;
+    std::string error;
+    REQUIRE_MESSAGE(fake.load(join_path(g_model_dir, kLexiconFolderName), error, g2p_en::EnglishG2P::Preload::both), error);
+    std::set<std::string> asked;   // the words the real run sent to eSpeak NG, for the diagnosis
+    const g2p_en::WordFallback fake_fb = [&](std::string_view w, bool british) -> std::string {
+        const auto it = recorded[british].find(std::string(w));
+        return it == recorded[british].end() ? std::string() : it->second;
+    };
+    const g2p_en::WordFallback logging_fb = [&](std::string_view w, bool british) {
+        asked.insert(std::string(w));
+        return espeak_word_fallback(w, british);
+    };
+    size_t unexplained = 0;
+    for (const char* name : {"en-us", "en-gb"}) {
+        const bool british = std::string(name) == "en-gb";
+        const VoiceInfo voice = voice_info(british ? "bf_emma" : "af_heart");
+        size_t n[2] = {}, same[2] = {}, fake_same[2] = {};
+        for (const auto& s : load_fixture(name)) {
+            const std::string id = s["id"].get<std::string>(), text = s["text"].get<std::string>();
+            const std::string expected = s["phonemes"].get<std::string>();
+            const int digits = s["digits"].get<bool>();
+            std::vector<std::string> chunks;
+            REQUIRE_MESSAGE(g.phonemes(voice, text, chunks, error), error);
+            const std::string real = joined(chunks);
+            const std::string with_fake = fake.phonemize(text, british, fake_fb);
+            ++n[digits];
+            same[digits] += real == expected;
+            fake_same[digits] += with_fake == expected;
+            if (real == with_fake) continue;
+            asked.clear();
+            CHECK(fake.phonemize(text, british, logging_fb) == real);   // the backend's path is this pipeline
+            const std::string key = id + " " + name;
+            const bool known = kKnownEnglishFallbackDifferences.count(key) != 0;
+            unexplained += !known;
+            std::printf("  %s %s: %s\n    text      %s\n    reference %s\n    recorded  %s\n    real      %s\n",
+                        known ? "known" : "DIFFERENCE", key.c_str(), known ? kKnownEnglishFallbackDifferences.at(key).c_str() : "",
+                        text.c_str(), expected.c_str(), with_fake.c_str(), real.c_str());
+            for (const std::string& w : asked) {
+                const auto it = recorded[british].find(w);
+                const std::string now = espeak_word_fallback(w, british);
+                if (it == recorded[british].end() || it->second != now)
+                    std::printf("    eSpeak word '%s': recorded %s, now %s\n", w.c_str(),
+                                it == recorded[british].end() ? "(none)" : it->second.c_str(), now.c_str());
+            }
+        }
+        for (int d = 0; d < 2; ++d) {
+            std::printf("  English end to end %s%s: %zu/%zu sentences exact (%.1f %%); with the recorded eSpeak answers %zu/%zu (%.1f %%)\n",
+                        name, d ? " digits" : "", same[d], n[d], 100.0 * same[d] / n[d], fake_same[d], n[d],
+                        100.0 * fake_same[d] / n[d]);
+        }
+        // Floors a little under what this was written with (see the report printed above).
+        CHECK(100.0 * same[0] / n[0] >= 94.0);
+        CHECK(100.0 * same[1] / n[1] >= 93.0);
+    }
+    CHECK_MESSAGE(unexplained == 0, "differences from the recorded eSpeak answers that kKnownEnglishFallbackDifferences does not explain");
+}
+
+// The larger sentence sets g2p_en_test checks with recorded eSpeak answers (en-oracle-corpus.json, en-oracle-heldout.json),
+// here through the linked eSpeak NG: how many sentences come out differently because of it. For information, with a
+// generous floor: the words concerned are printed.
+TEST_CASE("for information: the oracle corpora through the linked eSpeak NG") {
+    G2P& g = english_g2p();
+    g2p_en::EnglishG2P fake;
+    std::string error;
+    REQUIRE_MESSAGE(fake.load(join_path(g_model_dir, kLexiconFolderName), error, g2p_en::EnglishG2P::Preload::both), error);
+    for (const char* set : {"en-oracle-corpus", "en-oracle-heldout"}) {
+        const json fx = load_fixture(set);
+        std::map<std::string, std::string> recorded[2];
+        for (int d = 0; d < 2; ++d)
+            for (const auto& [k, v] : fx["fallback"][d ? "en-gb" : "en-us"].items())
+                if (v.is_string()) recorded[d].emplace(k, v.get<std::string>());
+        std::map<std::string, std::pair<std::string, std::string>> words;   // "us:word" -> recorded, now
+        size_t n = 0, same = 0, fake_same = 0, differ = 0;
+        for (const auto& s : fx["sentences"]) {
+            for (int d = 0; d < 2; ++d) {
+                const std::string text = s["text"].get<std::string>(), expected = s[d ? "en-gb" : "en-us"].get<std::string>();
+                std::vector<std::string> chunks;
+                REQUIRE(g.phonemes(voice_info(d ? "bf_emma" : "af_heart"), text, chunks, error));
+                const std::string real = joined(chunks);
+                std::set<std::string> asked;
+                const std::string with_fake = fake.phonemize(text, d == 1, [&](std::string_view w, bool british) -> std::string {
+                    asked.insert(std::string(w));
+                    const auto it = recorded[british].find(std::string(w));
+                    return it == recorded[british].end() ? std::string() : it->second;
+                });
+                ++n;
+                same += real == expected;
+                fake_same += with_fake == expected;
+                if (real == with_fake) continue;
+                ++differ;
+                for (const std::string& w : asked) {
+                    const auto it = recorded[d].find(w);
+                    const std::string was = it == recorded[d].end() ? "(none)" : it->second, now = espeak_word_fallback(w, d == 1);
+                    if (was != now) words[(d ? "gb:" : "us:") + w] = {was, now};
+                }
+            }
+        }
+        std::printf("  %s, both dialects: %zu/%zu exact (%.1f %%) through the linked eSpeak NG, %zu/%zu (%.1f %%) with the "
+                    "recorded answers; %zu sentences differ between the two, through %zu words:\n",
+                    set, same, n, 100.0 * same / n, fake_same, n, 100.0 * fake_same / n, differ, words.size());
+        for (const auto& [w, v] : words) std::printf("    %s: recorded %s, now %s\n", w.c_str(), v.first.c_str(), v.second.c_str());
+        CHECK(100.0 * same / n >= 94.0);
+    }
+}
+
+TEST_CASE("English without lexicons falls back to eSpeak NG alone, and says so") {
+    require_espeak();
+    G2P g;
+    g.load(L"Z:\\no\\such\\folder", false);
+    CHECK(!g.lexicon_ready(false));
+    CHECK(!g.lexicon_ready(true));
+    CHECK(g.describe().find("eSpeak NG only") != std::string::npos);
+    std::vector<std::string> chunks;
+    std::string error, alone;
+    REQUIRE(g.phonemes(voice_info("af_heart"), "Hello there, world.", chunks, error));
+    REQUIRE(chunks.size() == 1);
+    REQUIRE(espeak_english_g2p("Hello there, world.", false, alone, error));
+    CHECK(chunks[0] == alone);
 }
 
 TEST_CASE("trim_silence keeps the sound and a margin") {
@@ -393,13 +579,17 @@ TEST_CASE("the backend: unknown voice, empty and punctuation-only text, speed") 
 TEST_CASE("a text of more than 510 tokens runs as several inferences") {
     std::string text;
     for (int i = 0; i < 12; ++i) text += "This is one of many sentences in a paragraph that is far too long for a single run of the model. ";
-    std::string phonemes, error;
-    REQUIRE(espeak_english_g2p(text, false, phonemes, error));
-    const auto ids = tokenize(phonemes);
-    const auto pieces = split_tokens(ids);
-    std::printf("  %zu characters, %zu tokens, %zu runs\n", text.size(), ids.size(), pieces.size());
-    CHECK(ids.size() > kMaxPhonemeTokens);
-    CHECK(pieces.size() >= 2);
+    std::string error;
+    std::vector<std::string> chunks;
+    REQUIRE(english_g2p().phonemes(voice_info("af_heart"), text, chunks, error));
+    size_t tokens = 0;
+    for (const std::string& c : chunks) {
+        CHECK(tokenize(c).size() <= kMaxPhonemeTokens);
+        tokens += tokenize(c).size();
+    }
+    std::printf("  %zu characters, %zu tokens, %zu chunks\n", text.size(), tokens, chunks.size());
+    CHECK(tokens > kMaxPhonemeTokens);
+    CHECK(chunks.size() >= 2);
     const Rendered r = render("af_heart", text);
     REQUIRE_MESSAGE(r.status == proto::kDoneOk, r.error);
     const double seconds = static_cast<double>(r.pcm.size()) / proto::kOutputSampleRate;

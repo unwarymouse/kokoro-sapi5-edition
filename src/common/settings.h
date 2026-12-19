@@ -18,13 +18,15 @@ struct UserSettings {
     // Threads: 0 = automatic, else 1..64; hidden, read by the voice host when it starts (spec 3.4b). A value the
     // product never writes: save_user_settings leaves it as the user stored it.
     int threads = 0;
-    bool quick_start = true;   // QuickStart: 0 turns the early cut of a Speak's first piece off; hidden (spec 3.4b),
-                               // never written by save_user_settings either
+    // QuickStart (text_split.h QuickStartCut): 0 off (a Speak's first sentence whole), 1 balanced, 2 fastest; another
+    // value counts as balanced. Stored by the settings window.
+    int quick_start = 1;
     bool operator==(const UserSettings&) const = default;
 };
 
 // Never fails: a missing key or value yields the defaults above. Out-of-range values are clamped
-// (speed to -20..20, sentence_pause_ms to 0..5000, volume_boost to 0..200, threads to 0 when over 64).
+// (speed to -20..20, sentence_pause_ms to 0..5000, volume_boost to 0..200, threads to 0 when over 64, quick_start
+// to 1 when over 2).
 UserSettings load_user_settings(const wchar_t* subkey = kUserSettingsKey, HKEY root = HKEY_CURRENT_USER);
 bool save_user_settings(const UserSettings& s, const wchar_t* subkey = kUserSettingsKey, HKEY root = HKEY_CURRENT_USER);
 bool delete_user_settings(const wchar_t* subkey, HKEY root = HKEY_CURRENT_USER);

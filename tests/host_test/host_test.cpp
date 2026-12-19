@@ -62,11 +62,13 @@ static Collected collect(HostClient& c, uint32_t id, bool cancel_after_first_aud
 
 constexpr char kVoice[] = "af_heart";   // the catalogue's default voice
 
-// The working set limit of a Kokoro host at rest (section 16), in MB: measured 383 MB on 2026-12-18 (ONNX Runtime
-// 1.32.0, one thread, after the long sentence; its peak was 835 MB): the model's 310 MB of weights, the runtime and the
-// arena that shrinks after each run. ONNX Runtime 1.22.0 rested at 636 MB. The limit leaves about
-// 17 % for other machines and runs; an arena that no longer shrank would keep much of the peak and fail it.
-constexpr size_t kRestLimitMb = 450;
+// The working set limit of a Kokoro host at rest (section 16), in MB: measured 383 MB on 2026-12-18 before the English
+// lexicons, 423 MB with them (ONNX Runtime 1.32.0, one thread, after the long sentence; its peak was 875 MB): the
+// model's 310 MB of weights, the runtime, the arena that shrinks after each run and the en-us lexicons (about 32 MB; the
+// en-gb ones, loaded once a British voice speaks, add about 34 MB more). ONNX Runtime 1.22.0 rested at 636 MB. The
+// limit leaves about 15 % for other machines and runs, and room for the second dialect; an arena that no longer shrank
+// would keep much of the peak and fail it.
+constexpr size_t kRestLimitMb = 500;
 
 static Collected synth_and_collect(HostClient& c, const std::string& text, bool cancel_after_first_audio = false, DWORD timeout_ms = 30000,
                                    const std::string& voice = kVoice, float speed = 1.0f) {
@@ -454,8 +456,9 @@ int wmain(int argc, wchar_t** argv) {
       CHECK(single_up, "connected to it");
       if (single_up) {
           std::printf("  its backend: %s\n", client.info().backend.c_str());
-          CHECK(client.info().backend.starts_with("kokoro (ONNX Runtime ") && client.info().backend.ends_with(", 1 thread)"),
-                "the Kokoro backend, on ONNX Runtime with 1 thread");
+          CHECK(client.info().backend.starts_with("kokoro (ONNX Runtime ") &&
+                    client.info().backend.find(", 1 thread; English: en-us lexicon, ") != std::string::npos,
+                "the Kokoro backend, on ONNX Runtime with 1 thread, English through the en-us lexicon");
           auto again1 = synth_and_collect(client, "Hello again.");
           CHECK(again1.got_done && again1.done.status == kDoneOk && !again1.audio.empty(), "it synthesizes");
           const std::string since = lines_of(appended_since(log_path, log_at_start), GetProcessId(single_process));
@@ -599,7 +602,7 @@ int wmain(int argc, wchar_t** argv) {
         PROCESS_MEMORY_COUNTERS pmc{}; pmc.cb = sizeof pmc;
         const bool read = GetProcessMemoryInfo(single_process, &pmc, sizeof pmc) != FALSE;
         std::printf("  working set %.1f MB (peak %.1f MB)\n", pmc.WorkingSetSize / 1048576.0, pmc.PeakWorkingSetSize / 1048576.0);
-        CHECK(read && pmc.WorkingSetSize < size_t{kRestLimitMb} << 20, "its working set at rest is below 450 MB (kRestLimitMb)");
+        CHECK(read && pmc.WorkingSetSize < size_t{kRestLimitMb} << 20, "its working set at rest is below 500 MB (kRestLimitMb)");
         CHECK(client.send_shutdown(), "shutdown sent to it");
         { Frame f; CHECK(client.read(f, 5000) == PipeStream::ReadStatus::Ok && f.type == MsgType::Done, "done after shutdown"); }
         client.close();

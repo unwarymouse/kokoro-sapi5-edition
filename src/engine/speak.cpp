@@ -1,6 +1,7 @@
 // ISpTTSEngine::Speak (spec 3.4): the fragment list becomes steps (speak_plan.h): sentence pieces cut from runs of
-// fragments that share their rate and volume, with the bookmarks placed inside them, and silences; a long first piece
-// is cut at its first clause, so the listener waits only for that (spec 3.4b C, the QuickStart setting). What a
+// fragments that share their rate and volume, with the bookmarks placed inside them, and silences; the first sentences
+// are cut short and then longer, so the listener waits only for a short first part and every later one is ready
+// before the one before it has played (spec 3.4b C, the QuickStart setting, text_split.h QuickStartCut). What a
 // piece says goes through the speech text rules first (spec 3.4a: links, symbol runs, repeated letters, the lexicon's
 // replacements, Roman numerals, the normalization bias, the swear filter, long words, numbers); its events keep the
 // original text. The voice host synthesizes the pieces, two requests in flight, and the audio goes to SAPI in slices of
@@ -31,8 +32,6 @@ namespace kokoro_sapi::engine {
 namespace {
 
 constexpr size_t kMaxPieceWeight = 200;      // no piece weighs more than 200 characters
-constexpr size_t kEarlyCutOver = 60;         // a Speak's first piece heavier than this is cut at its first clause
-constexpr size_t kEarlyCutMinSide = 20;      // when that leaves at least this much weight on each side (spec 3.4b C)
 constexpr size_t kSliceSamples = 2400;       // 100 ms at 24000 Hz: the most one Write carries
 constexpr size_t kWindow = 2;                // SYNTH requests in flight
 constexpr DWORD kDrainMs = 250;              // at the end: how long cancelled requests may take to answer
@@ -322,7 +321,8 @@ SpeakSession::Outcome SpeakSession::prepare() {
 
 // What each piece says (spec 3.4a), worked out once per Speak with one look at the lexicon file and one at the bias
 // dictionary it names: links, symbol runs, repeated letters, the user's replacements, for an English voice Roman
-// numerals, the normalization bias, the swear filter, long words and, for an English voice, numbers (spoken_texts: a
+// numerals, the normalization bias, the swear filter (the default English list for an English voice only), long words
+// and, for an English voice, the numbers Kokoro's English G2P misreads (spoken_texts: a
 // symbol or letter run, or a word, cut into pieces goes on from piece to piece). The bias, for an English voice like
 // the numbers, is Common's dictionary with the field's over it (BiasCache); a bias file that is missing adds nothing,
 // one that fails keeps what it last gave, each logged once for each state the file is found in. A piece left with
@@ -337,7 +337,7 @@ void SpeakSession::rewrite_pieces() {
     const bool english = voice_.english();
     const BiasDictionary* bias = engine_.bias().current(paths_.install_dir, rules.bias, problem);
     if (!problem.empty()) engine_log().log("normalization bias %ls: %s", rules.bias.c_str(), problem.c_str());
-    const std::vector<std::wstring> said = spoken_texts(steps_, rules, english, bias);
+    const std::vector<std::wstring> said = spoken_texts(steps_, rules, english, bias, voice_.language);
     for (Piece& piece : pieces_) {
         const std::wstring& original = steps_[piece.step].text;
         const std::wstring& text = said[piece.step];
@@ -387,6 +387,7 @@ bool SpeakSession::send_piece(Piece& piece) {
     const long long rate = std::clamp<long long>(static_cast<long long>(rate_) + p.rate_adj, -10, 10);
     r.speed = kokoro_speed(settings_.speed, static_cast<int>(rate));
     r.text = piece.text;   // a copy: recover() may send it again
+    r.flags = p.synth_flags;
     if (!client.send_synth(r)) return false;
     piece.request_id = r.request_id;
     in_flight_.push_back(r.request_id);
@@ -570,7 +571,7 @@ HRESULT SpeakSession::run(const SPVTEXTFRAG* frags) {
             engine_log().log("speak: no speech, %zu fragments, %zu bookmarks queued, %llu ms", plan.size(), marks.size(), GetTickCount64() - t0);
         return S_OK;
     }
-    steps_ = build_steps(plan, kMaxPieceWeight, settings_.quick_start ? kEarlyCutOver : 0, kEarlyCutMinSide);
+    steps_ = build_steps(plan, kMaxPieceWeight, quick_start_cut(settings_.quick_start, voice_.language));
     for (size_t s = 0; s < steps_.size(); ++s)
         if (steps_[s].kind == SpeakStep::Kind::Piece) pieces_.push_back({s});
     Outcome outcome = pieces_.empty() ? Outcome::Done : prepare();   // silences alone need no host

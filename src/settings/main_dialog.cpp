@@ -33,7 +33,6 @@ namespace kokoro_sapi::settings {
 
 namespace {
 constexpr wchar_t kTitle[] = L"Kokoro TTS";
-constexpr wchar_t kTestSentence[] = L"Hello, I am Kokoro TTS, a free neural voice for Windows.";
 constexpr UINT kRelayout = WM_APP + 1;   // posted after a DPI change: places the pages once the dialog has rescaled
 constexpr UINT kCheckDone = WM_APP + 2;  // posted by the voice check's thread as its last act
 
@@ -151,7 +150,11 @@ BOOL MainDialog::init(HWND hwnd) {
         tester_.stop();
         return window_text(item(IDC_TEST_TEXT));
     };
-    voice.create(instance, hwnd, ctx_, {changed, status, test_sentence});
+    const auto offer_sample = [this](const std::wstring& sample) {   // a sentence the user typed stays
+        if (is_sample_sentence(window_text(item(IDC_TEST_TEXT)))) SetDlgItemTextW(hwnd_, IDC_TEST_TEXT, sample.c_str());
+    };
+    SetDlgItemTextW(hwnd, IDC_TEST_TEXT, sample_sentence("en-US").c_str());   // before the voices are listed: selecting one offers its language's
+    voice.create(instance, hwnd, ctx_, {changed, status, test_sentence, offer_sample});
     text.create(instance, hwnd, ctx_.lexicon_path, {changed, status});
     if (!voice.hwnd() || !text.hwnd()) {
         close(-1);
@@ -168,7 +171,6 @@ BOOL MainDialog::init(HWND hwnd) {
     text.load(text_problems);
     const bool voice_files_ok = voice_problems.empty();
     start_problems_ = join(text_problems);
-    SetDlgItemTextW(hwnd, IDC_TEST_TEXT, kTestSentence);
     default_saved_ = default_voice_is_kokoro();
     CheckDlgButton(hwnd, IDC_DEFAULT_VOICE, default_saved_ ? BST_CHECKED : BST_UNCHECKED);
     make_live_region(item(IDC_STATUS));
@@ -973,6 +975,37 @@ void check_voice_tab(HINSTANCE instance, const DialogContext& ctx, SelfTestLog& 
         t.check(tested == L"Test of " + name + L" finished." && samples > 0,
                 L"Test voice speaks \"Hello.\" to the end through the host (" + std::to_wstring(samples) + L" samples counted): \"" + tested + L"\"");
 
+        // A voice of another language: selecting its row puts its language's sample sentence in the Test group (the
+        // English one was there), and Test voice speaks it with that voice through the same host. Spanish, and Hindi
+        // for a script that is not Latin. The active voice's row is selected again after.
+        for (const char* language : {"es-ES", "hi-IN"}) {
+            const auto& rows = d->voice.voices();
+            const auto it = std::find_if(rows.begin(), rows.end(), [language](const ListedVoice& v) { return v.info.language == language; });
+            if (it == rows.end()) {
+                t.check(false, L"Test voice in another language: the catalogue has a voice for " + to_utf16(language));
+                continue;
+            }
+            const int row = static_cast<int>(it - rows.begin());
+            const std::wstring other = it->info.name;
+            SetDlgItemTextW(dlg, IDC_TEST_TEXT, sample_sentence("en-US").c_str());
+            ListView_SetItemState(list, row, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+            const std::wstring offered = window_text(GetDlgItem(dlg, IDC_TEST_TEXT));
+            const bool sample_ok = offered == sample_sentence(language) && offered != sample_sentence("en-US");
+            click(page, IDC_TEST_VOICE);
+            const std::wstring started = window_text(status);
+            pump_until([status, &started] { return window_text(status) != started; }, 40000);
+            const std::wstring done = window_text(status);
+            const size_t counted = d->voice.last_test_samples();
+            const bool spoke = started == L"Testing " + other + L"..." && done == L"Test of " + other + L" finished." && counted > samples / 4;
+            t.check(sample_ok && spoke, L"Test voice in " + to_utf16(language) + L": selecting " + other + L" offers \"" + offered + L"\", which it speaks to the end (" +
+                                            std::to_wstring(counted) + L" samples): \"" + done + L"\"" +
+                                            failed_parts({{sample_ok, L"sample sentence"}, {spoke, L"spoken"}}));
+        }
+        const int active_row = row_with_text(list, name + L" (active)");
+        if (active_row >= 0) ListView_SetItemState(list, active_row, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+        t.check(window_text(GetDlgItem(dlg, IDC_TEST_TEXT)) == sample_sentence("en-US"),
+                L"the active (English) voice selected again offers the English sample sentence again");
+
         // Still speaking when Stop comes, however fast the host: the audio is counted, not played, so a test lasts only
         // as long as the synthesis, and six sentences took 300 ms once the 1.5 host got faster. 400 sentences of ten
         // words (about 20,000 characters; the tester sends one SYNTH per sentence, so no request limit applies) keep
@@ -1036,6 +1069,112 @@ void check_voice_tab(HINSTANCE instance, const DialogContext& ctx, SelfTestLog& 
     const bool gone = shut_down_test_host(host, live.test_pipe);
     t.check(existed && gone, L"the self-test's own host is shut down: " + live.test_pipe + L" was there and is gone" +
                                  failed_parts({{existed, L"never there"}, {gone, L"still there"}}));
+}
+
+// A report-view list's cell; empty for none.
+std::wstring cell_text(HWND list, int row, int column) {
+    wchar_t text[512] = {};
+    ListView_GetItemText(list, row, column, text, static_cast<int>(std::size(text)));
+    return text;
+}
+
+// The voices list (spec 3.3): a row per catalogue voice with its name, language, gender and grade (an em dash for
+// none) under the headings Voice, Language, Gender, Quality; sorted by language at first, each language's voices
+// together, the Language heading's arrow up; a click on Quality sorts best grade first, a second click the other way
+// round, a click on Language back, the selection on the same voice throughout; and Use selected voice on another
+// language's voice makes that one active: its row says so, the old one no longer does, the line above the list names it
+// and Apply is enabled; the old voice made active again leaves nothing to apply.
+void check_voice_list(HWND dlg, VoicePage& voice, const DialogContext& ctx, SelfTestLog& t) {
+    const HWND page = voice.hwnd(), list = GetDlgItem(page, IDC_VOICE_LIST), header = ListView_GetHeader(list);
+    const auto& rows = voice.voices();
+    const int count = ListView_GetItemCount(list);
+    bool cells = count == static_cast<int>(rows.size()) && count == static_cast<int>(catalogue_size(ctx.model_dir)) && count > 0;
+    int dashes = 0, ungraded = 0;
+    for (int i = 0; cells && i < count; ++i) {
+        const ListedVoice& v = rows[static_cast<size_t>(i)];
+        const std::wstring first = cell_text(list, i, 0);
+        cells = (first == v.info.name || first == v.info.name + L" (active)") && cell_text(list, i, 1) == v.language_label &&
+                cell_text(list, i, 2) == v.gender_label && cell_text(list, i, 3) == (v.info.grade.empty() ? L"\u2014" : to_utf16(v.info.grade));
+        dashes += cell_text(list, i, 3) == L"\u2014";
+        ungraded += v.info.grade.empty();
+    }
+    std::wstring titles;
+    for (int c = 0; c < Header_GetItemCount(header); ++c) {
+        wchar_t title[64] = {};
+        LVCOLUMNW column{};
+        column.mask = LVCF_TEXT;
+        column.pszText = title;
+        column.cchTextMax = static_cast<int>(std::size(title));
+        ListView_GetColumn(list, c, &column);
+        titles += (titles.empty() ? L"" : L", ") + std::wstring(title);
+    }
+    const auto arrow = [header](int column) {
+        HDITEMW item{};
+        item.mask = HDI_FORMAT;
+        Header_GetItem(header, column, &item);
+        return item.fmt & (HDF_SORTUP | HDF_SORTDOWN);
+    };
+    // Each language's rows together: a language seen before the row above's comes back nowhere later.
+    std::vector<std::wstring> runs;
+    for (int i = 0; i < count; ++i)
+        if (runs.empty() || runs.back() != cell_text(list, i, 1)) runs.push_back(cell_text(list, i, 1));
+    std::vector<std::wstring> distinct = runs;
+    std::sort(distinct.begin(), distinct.end());
+    const bool grouped = std::adjacent_find(distinct.begin(), distinct.end()) == distinct.end() && arrow(1) == HDF_SORTUP;
+    t.check(cells && titles == L"Voice, Language, Gender, Quality" && grouped && dashes == ungraded,
+            L"the voices list: " + std::to_wstring(count) + L" rows, one per catalogue voice, columns " + titles + L", " +
+                std::to_wstring(runs.size()) + L" languages each in one run (sorted by Language, its arrow up), " + std::to_wstring(dashes) +
+                L" ungraded voices shown with an em dash" +
+                failed_parts({{cells, L"cells"}, {titles == L"Voice, Language, Gender, Quality", L"columns"}, {grouped, L"grouped"}, {dashes == ungraded, L"dashes"}}));
+
+    const auto click_column = [page, list](int column) {
+        NMLISTVIEW click{};
+        click.hdr.hwndFrom = list;
+        click.hdr.idFrom = IDC_VOICE_LIST;
+        click.hdr.code = LVN_COLUMNCLICK;
+        click.iItem = -1;
+        click.iSubItem = column;
+        SendMessageW(page, WM_NOTIFY, IDC_VOICE_LIST, reinterpret_cast<LPARAM>(&click));
+    };
+    const auto selected_id = [&voice, list] {
+        const int row = ListView_GetNextItem(list, -1, LVNI_SELECTED);
+        return row >= 0 && static_cast<size_t>(row) < voice.voices().size() ? voice.voices()[static_cast<size_t>(row)].info.id : std::wstring();
+    };
+    const std::wstring before = selected_id();
+    const std::wstring first_before = cell_text(list, 0, 0);
+    click_column(3);
+    const std::wstring best = cell_text(list, 0, 3), worst = cell_text(list, count - 1, 3);
+    const bool by_quality = arrow(3) == HDF_SORTUP && arrow(1) == 0 && best == L"A" && (ungraded == 0 || worst == L"\u2014") && selected_id() == before;
+    click_column(3);
+    const bool reversed = arrow(3) == HDF_SORTDOWN && cell_text(list, count - 1, 3) == L"A" && selected_id() == before;
+    click_column(1);
+    const bool back = arrow(1) == HDF_SORTUP && cell_text(list, 0, 0) == first_before && selected_id() == before &&
+                      row_with_text(list, voice.active_name() + L" (active)") >= 0;
+    t.check(by_quality && reversed && back, L"the voices list sorts by a click on a heading: Quality best first (" + best + L" to " + worst +
+                                                L"), again the other way round, Language back to the first order; the selection stays on its voice" +
+                                                failed_parts({{by_quality, L"by quality"}, {reversed, L"reversed"}, {back, L"back"}}));
+
+    const std::wstring old_id = voice.active_id(), old_name = voice.active_name();
+    const auto french = std::find_if(rows.begin(), rows.end(), [](const ListedVoice& v) { return v.info.language == "fr-FR"; });
+    if (french == rows.end()) {
+        t.check(false, L"switching the active voice: the catalogue has a French voice");
+        return;
+    }
+    const int row = static_cast<int>(french - rows.begin());
+    const std::wstring name = french->info.name, label = french->language_label;
+    ListView_SetItemState(list, row, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    click(page, IDC_USE_VOICE);
+    const std::wstring line = window_text(GetDlgItem(page, IDC_ACTIVE_VOICE));
+    const bool switched = voice.active_id() == french->info.id && cell_text(list, row, 0) == name + L" (active)" &&
+                          row_with_text(list, old_name + L" (active)") < 0 && row_with_text(list, old_name) >= 0 &&
+                          line == L"Active voice: " + name + L", " + label && IsWindowEnabled(GetDlgItem(dlg, IDC_APPLY));
+    const int old_row = row_with_text(list, old_name);
+    if (old_row >= 0) ListView_SetItemState(list, old_row, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    click(page, IDC_USE_VOICE);
+    const bool restored = voice.active_id() == old_id && !IsWindowEnabled(GetDlgItem(dlg, IDC_APPLY));
+    t.check(switched && restored, L"Use selected voice on " + name + L" makes it active: its row says " + name + L" (active), " + old_name +
+                                      L"'s no longer does, above the list \"" + line + L"\", Apply enabled; " + old_name +
+                                      L" made active again leaves nothing to apply" + failed_parts({{switched, L"switched"}, {restored, L"restored"}}));
 }
 
 // A file that holds exactly `bytes` (a lexicon file as 1.1 wrote it, which save_lexicon no longer writes).
@@ -1465,12 +1604,15 @@ int check_dark_painting(HWND dark, HWND voice_page, HWND text_page, SelfTestLog&
     t.check(TabCtrl_GetCurSel(tabs) == 0 && shot.at(strip.right - 3, row) == p.window, L"WM_PRINT: the tab strip's background is the palette's window colour");
     t.check(shot.at(edge, row) == p.border && shot.at(edge - 1, row) == p.control,
             L"WM_PRINT: the selected tab (Voice) is drawn last, its right edge and face over its neighbour (Speech text)");
-    const HWND disabled = GetDlgItem(voice_page, IDC_NOISE_SCALE_LABEL);
-    const int grey = shot.count(shot.rect_of(disabled), p.disabled_text);
-    t.check(!IsWindowEnabled(disabled) && grey > 0, L"WM_PRINT: a disabled label (Expressiveness, the voice's own settings ticked) in the palette's disabled colour (" +
+    // The Voice page has no label that is ever disabled: the pause's is, for this one picture.
+    const HWND disabled = GetDlgItem(voice_page, IDC_PAUSE_LABEL);
+    EnableWindow(disabled, FALSE);
+    const int grey = Capture(dark).count(shot.rect_of(disabled), p.disabled_text);
+    t.check(!IsWindowEnabled(disabled) && grey > 0, L"WM_PRINT: a disabled label (the pause's, disabled for the check) in the palette's disabled colour (" +
                                                         std::to_wstring(grey) + L" px)");
-    t.check(keeps_dc(GetDlgItem(voice_page, IDC_ADV_GROUP)) && keeps_dc(disabled) && keeps_dc(GetDlgItem(voice_page, IDC_PAUSE_SPIN)),
+    t.check(keeps_dc(GetDlgItem(dark, IDC_TEST_GROUP)) && keeps_dc(disabled) && keeps_dc(GetDlgItem(voice_page, IDC_PAUSE_SPIN)),
             L"the group box, disabled label and spin button painters give a DC handed to them with WM_PRINTCLIENT back as it came");
+    EnableWindow(disabled, TRUE);
     const Capture text_shot(text_page);   // the page is hidden behind the Voice page: WM_PRINT paints it all the same
     const RECT spin = text_shot.rect_of(GetDlgItem(text_page, IDC_LONG_WORD_SPIN));
     const int faces = text_shot.count(spin, p.control), frames = text_shot.count(spin, p.border);
@@ -1487,13 +1629,14 @@ int check_dark_painting(HWND dark, HWND voice_page, HWND text_page, SelfTestLog&
     t.check(lit[0] > 0 && lit[1] > 0 && black_ink[0] == 0 && black_ink[1] == 0,
             L"WM_PRINT of the hidden Speech text page: the repeated-symbol box's label in the palette's text colour as the symbol-run box's (" +
                 std::to_wstring(lit[1]) + L" and " + std::to_wstring(lit[0]) + L" px), none of either black");
-    return caption_offset(shot, GetDlgItem(voice_page, IDC_ADV_GROUP), true);
+    return caption_offset(shot, GetDlgItem(dark, IDC_TEST_GROUP), true);
 }
 
-// A custom draw's answer left in a page's DWLP_MSGRESULT (the voices list's and a check box's, painted through
-// WM_PRINTCLIENT) is no answer to the next notification: the voices list's selection still changes both ways.
+// A custom draw's answer left in a page's DWLP_MSGRESULT is no answer to the next notification: the voices list's
+// selection still changes both ways. The list painted through WM_PRINTCLIENT may leave 0 (its last stage's answer), so
+// the answer a check box's custom draw gives (CDRF_SKIPDEFAULT, which would veto LVN_ITEMCHANGING) is left there too.
 void check_stale_result(HWND voice_page, SelfTestLog& t) {
-    const HWND list = GetDlgItem(voice_page, IDC_VOICE_LIST), box = GetDlgItem(voice_page, IDC_NOISE_DEFAULT);
+    const HWND list = GetDlgItem(voice_page, IDC_VOICE_LIST);
     const HDC screen = GetDC(nullptr);
     const HDC dc = CreateCompatibleDC(screen);
     const HBITMAP bitmap = CreateCompatibleBitmap(screen, 400, 200);
@@ -1501,13 +1644,15 @@ void check_stale_result(HWND voice_page, SelfTestLog& t) {
     const HGDIOBJ old = SelectObject(dc, bitmap);
     const auto paint = [&] {
         SendMessageW(list, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(dc), PRF_CLIENT);
-        SendMessageW(box, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(dc), PRF_CLIENT);
         return GetWindowLongPtrW(voice_page, DWLP_MSGRESULT);
     };
-    const LONG_PTR left = paint();
+    paint();
+    SetWindowLongPtrW(voice_page, DWLP_MSGRESULT, CDRF_SKIPDEFAULT);
+    const LONG_PTR left = GetWindowLongPtrW(voice_page, DWLP_MSGRESULT);
     ListView_SetItemState(list, 0, 0, LVIS_SELECTED);
     const bool deselected = (ListView_GetItemState(list, 0, LVIS_SELECTED) & LVIS_SELECTED) == 0;
     paint();
+    SetWindowLongPtrW(voice_page, DWLP_MSGRESULT, CDRF_SKIPDEFAULT);
     ListView_SetItemState(list, 0, LVIS_SELECTED, LVIS_SELECTED);
     const bool selected = (ListView_GetItemState(list, 0, LVIS_SELECTED) & LVIS_SELECTED) != 0;
     SelectObject(dc, old);
@@ -1555,7 +1700,7 @@ void check_theme(HINSTANCE instance, const DialogContext& ctx, SelfTestLog& t) {
     }
     t.check(msaa_name(tabs, 1) == L"Voice" && msaa_name(tabs, 2) == L"Speech text", L"the tabs keep their names for screen readers (MSAA): Voice, Speech text");
     t.check(msaa_name(GetDlgItem(dark, IDC_DEFAULT_VOICE), CHILDID_SELF) == L"Use Kokoro TTS as the default Windows voice" &&
-                msaa_name(GetDlgItem(page_of(dark, 1), IDC_NUMBERS), CHILDID_SELF).starts_with(L"Speak numbers the Kokoro TTS way"),
+                msaa_name(GetDlgItem(page_of(dark, 1), IDC_NUMBERS), CHILDID_SELF).starts_with(L"Help English voices with numbers"),
             L"the custom-drawn check boxes keep their names for screen readers (MSAA)");
     int dark_caption = -1;
     if (!high_contrast) {
@@ -1587,9 +1732,9 @@ void check_theme(HINSTANCE instance, const DialogContext& ctx, SelfTestLog& t) {
                     (high_contrast || background_of(page_of(light, 0)).first != BS_SOLID),
                 L"light: the 1.0 window (tabs drawn by the visual style, a plain dialog background, the pages' tab texture)");
         if (!high_contrast) {
-            const int light_caption = caption_offset(Capture(light), GetDlgItem(page_of(light, 0), IDC_ADV_GROUP), false);
+            const int light_caption = caption_offset(Capture(light), GetDlgItem(light, IDC_TEST_GROUP), false);
             t.check(dark_caption >= 0 && std::abs(dark_caption - light_caption) <= 1,
-                    L"a group box's caption starts where the light window's does (Advanced: " + std::to_wstring(dark_caption) + L" px dark, " +
+                    L"a group box's caption starts where the light window's does (Test: " + std::to_wstring(dark_caption) + L" px dark, " +
                         std::to_wstring(light_caption) + L" px light)");
         }
         const unsigned light_before = theme::apply_count();
@@ -1728,15 +1873,12 @@ int run_selftest(HINSTANCE instance, const DialogContext& ctx) {
 
     const std::vector<HWND> voice_order = enabled_controls(dlg, voice_page, {
         IDC_TABS, IDC_VOICE_LIST, IDC_USE_VOICE, IDC_TEST_VOICE, IDC_REFRESH,
-        IDC_SPEED, IDC_SPEED_RESET, IDC_BOOST, IDC_BOOST_RESET, IDC_PAUSE,
+        IDC_SPEED, IDC_SPEED_RESET, IDC_BOOST, IDC_BOOST_RESET, IDC_PAUSE, IDC_QUICK_START,
         IDC_TEST_TEXT, IDC_SPEAK, IDC_STOP, IDC_DEFAULT_VOICE, IDOK, IDCANCEL, IDC_APPLY});
     const std::vector<HWND> voice_cycle = tab_cycle(dlg);
     t.check(voice_cycle == voice_order, L"Tab visits the tab strip, the Voice page, then the rest:" + control_ids(voice_cycle));
     check_button_rows(dlg, voice_page, t);
-    bool inert = true;   // Piper's speaker and noise controls, left in the template until phase 4: never enabled
-    for (const int id : {IDC_SPEAKER_LABEL, IDC_SPEAKER, IDC_NOISE_DEFAULT, IDC_NOISE_SCALE_LABEL, IDC_NOISE_SCALE, IDC_NOISE_W_LABEL, IDC_NOISE_W})
-        inert = inert && !IsWindowEnabled(GetDlgItem(voice_page, id));
-    t.check(inert, L"the speaker and noise controls are disabled (Kokoro has neither)");
+    check_voice_list(dlg, d->voice, ctx, t);
 
     // Whatever the real keyboard holds meanwhile (the user may type while the suite runs) is no part of the press: here
     // Alt, held in this thread's key state, which the filter would take for Ctrl+Alt+Tab.
@@ -1768,10 +1910,14 @@ int run_selftest(HINSTANCE instance, const DialogContext& ctx) {
     SendDlgItemMessageW(voice_page, IDC_SPEED, TBM_SETPOS, TRUE, 4);
     SetDlgItemInt(voice_page, IDC_PAUSE, 123, FALSE);
     SendDlgItemMessageW(voice_page, IDC_BOOST, TBM_SETPOS, TRUE, 150);
+    const bool quick_listed = ComboBox_GetCount(GetDlgItem(voice_page, IDC_QUICK_START)) == 3 &&
+                              ComboBox_GetCurSel(GetDlgItem(voice_page, IDC_QUICK_START)) == 1;   // Balanced, the default
+    ComboBox_SetCurSel(GetDlgItem(voice_page, IDC_QUICK_START), 2);
     t.check(IsWindowEnabled(GetDlgItem(dlg, IDC_APPLY)) != FALSE, L"a change enables Apply");
     click(dlg, IDC_APPLY);
     const UserSettings stored = load_user_settings(ctx.settings_key.c_str());
-    t.check(stored.speed == 4 && stored.sentence_pause_ms == 123 && stored.volume_boost == 150, L"Apply stores speed 4, pause 123 ms, boost 150 %");
+    t.check(stored.speed == 4 && stored.sentence_pause_ms == 123 && stored.volume_boost == 150 && quick_listed && stored.quick_start == 2,
+            L"Apply stores speed 4, pause 123 ms, boost 150 %, Quick start Fastest (three levels listed, Balanced shown at first)");
     t.check(!stored.active_voice.empty() && stored.active_voice == d->voice.active_id(), L"Apply stores the active voice");
     t.check(!file_exists(ctx.lexicon_path), L"unchanged speech text rules are not written");
     t.check(!IsWindowEnabled(GetDlgItem(dlg, IDC_APPLY)), L"Apply is disabled again after applying");

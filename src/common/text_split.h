@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -8,7 +9,9 @@ namespace kokoro_sapi {
 
 // UTF-16 code units, relative to the string passed in. sentence_end (split_sentences): false for each part cut
 // from a longer piece but its last, true for a span that ends at a terminator, a line break or the end of the text.
-struct TextSpan { size_t offset; size_t length; bool sentence_end = true; };
+// join (QuickStart's cuts, speak_plan.h): 1 the next span goes on mid-clause from this one, 2 this one goes on from
+// the span before it, 3 both; the host keeps less silence at such a join (protocol.h kSynthJoinNext, kSynthJoinPrev).
+struct TextSpan { size_t offset; size_t length; bool sentence_end = true; uint8_t join = 0; };
 
 // Per-character cost in "letters", from the Godot Piper project's measurements: a letter, mark, space,
 // control or prose punctuation . , ; : ' " - ( ) ? ! costs 1; any other ASCII symbol 4; a digit 6
@@ -17,6 +20,9 @@ struct TextSpan { size_t offset; size_t length; bool sentence_end = true; };
 // the few characters whose weight strays from this rule.
 int char_weight(wchar_t c, wchar_t next = 0);
 size_t text_weight(std::wstring_view text);
+
+// A clause mark: , ; : - U+2013 U+2014 (where split_sentences, early_cut and quick_cut prefer to cut).
+bool is_clause_mark(wchar_t c);
 
 // Whitespace, here and in split_words: iswspace, U+00A0, U+3000 and U+2000-U+200A.
 bool is_text_space(wchar_t c);
@@ -54,6 +60,29 @@ std::vector<TextSpan> split_sentences(std::wstring_view text, size_t max_weight 
 // follows, and that leaves at least `min_side` of weight before the cut (the mark included) and after it (from the
 // next non-space on). 0 when the piece is not heavier than `over` or has no such mark.
 size_t early_cut(std::wstring_view piece, size_t over, size_t min_side);
+
+// QuickStart (spec 3.4b C, HKCU QuickStart 0 off, 1 balanced, 2 fastest): how a Speak's first sentences are cut so
+// the first audio comes soon and every later piece is synthesized while the one before it plays. The first piece is
+// cut to about first_target; each next part may weigh about `growth` times the one before (the host synthesizes
+// about four times faster than it speaks, so that is hidden behind the playback), until parts are sentence-sized.
+struct QuickStartCut {
+    size_t first_over = 0;      // 0: no cut; a Speak's first piece heavier than this is cut
+    size_t first_target = 0;    // the weight its first part aims at
+    size_t min_words = 4;       // words on each side of a cut, at least
+    double growth = 3.0;        // a later part aims at this many times the weight of the part before it
+    std::string language;       // the voice's BCP-47 tag: whose function words guide the cut
+};
+// The cut for QuickStart `level` (0, 1, 2; others count as 1) and a voice of `language`.
+QuickStartCut quick_start_cut(int level, std::string_view language);
+
+// Where to cut `piece` for a first part of about `target` weight, at whitespace: the offset where the first part ends
+// (before the whitespace), 0 for no cut. In order of preference, within a window around the target: after a clause
+// mark (, ; : dash), before a conjunction, preposition or relative word of the language's small table, then (only
+// within a narrower window) at a plain word boundary; failing those, a clause mark or function word further away,
+// then the plain word boundary nearest the target. Never inside brackets or quotes, between two digits ("1 000"),
+// after a word that ends in '.' (an abbreviation), after a determiner, possessive or preposition, or before a Hindi
+// postposition; at least `min_words` words on each side.
+size_t quick_cut(std::wstring_view piece, size_t target, size_t min_words, std::string_view language);
 
 // Whitespace-separated words of a piece (offsets relative to the piece).
 std::vector<TextSpan> split_words(std::wstring_view piece);

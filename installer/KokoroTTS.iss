@@ -75,7 +75,8 @@ Source: "{#StageDir}\bin\vcruntime140.dll"; DestDir: "{app}\bin"; Flags: ignorev
 Source: "{#StageDir}\bin\vcruntime140_1.dll"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
 ; eSpeak NG's data comes with phase 2 (the stage has none yet): skipped while it is missing.
 Source: "{#StageDir}\espeak-ng-data\*"; Excludes: "*.old"; DestDir: "{app}\espeak-ng-data"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
-; The model folder: the voice catalogue (voices.json) now; the Kokoro model and its voices\<id>.bin with phase 2.
+; The model folder: the Kokoro model, its voices\<id>.bin, the voice catalogue (voices.json) and misaki's English
+; lexicons (lexicon\*.json), all of it recursively.
 Source: "{#StageDir}\model\*"; Excludes: "*.old"; DestDir: "{app}\model"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\LICENSES\*"; Excludes: "*.old"; DestDir: "{app}\LICENSES"; Flags: ignoreversion
 ; The normalization bias dictionaries (spec 3.4a); the uninstaller removes them, and the folder with {app}.

@@ -1,7 +1,7 @@
 // KokoroVoiceSettings.exe: the Kokoro TTS settings window (spec 3.3). The Speech control panel's Settings... button
 // starts it through the engine's DisplayUI (--parent), the Start menu without arguments, build.py with --selftest.
 //   [--parent <hwnd>] [--install-dir <dir>] [--model-dir <dir>] [--settings-key <HKCU subkey>] [--lexicon <path>]
-//   [--theme light|dark|auto] [--selftest] [--set-default]
+//   [--theme light|dark|auto] [--selftest] [--screenshot <dir>] [--set-default]
 #include <windows.h>
 #include <commctrl.h>
 #include <objbase.h>
@@ -14,6 +14,7 @@
 #include "paths.h"
 #include "resource.h"
 #include "settings.h"
+#include "screenshot.h"
 #include "theme.h"
 #include "voice_catalogue.h"
 
@@ -27,6 +28,8 @@ struct Options {
     DialogContext ctx;
     bool set_default = false;
     theme::Mode theme = theme::Mode::Auto;   // --theme: auto follows the Windows app mode (spec 3.3a)
+    std::wstring theme_name = L"auto";        // as given, for --screenshot's file names
+    std::wstring screenshot_dir;              // --screenshot <dir>
 };
 
 // --theme light|dark|auto, in any case; anything else is auto.
@@ -61,6 +64,9 @@ Options parse_command_line() {
         const bool has_value = i + 1 < argc;
         if (option == L"--selftest") {
             o.ctx.selftest = true;
+        } else if (option == L"--screenshot" && has_value) {   // the self-test's settings and rules, so never the user's
+            o.screenshot_dir = argv[++i];
+            o.ctx.selftest = true;
         } else if (option == L"--set-default") {
             o.set_default = true;
         } else if (option == L"--parent" && has_value) {
@@ -80,6 +86,7 @@ Options parse_command_line() {
         } else if (option == L"--theme" && has_value) {
             o.theme = theme_mode(argv[++i]);
             theme_given = true;
+            o.theme_name = argv[i];
         }   // anything else is ignored: the window opens all the same
     }
     LocalFree(argv);
@@ -88,7 +95,7 @@ Options parse_command_line() {
     if (o.ctx.selftest) {   // the self-test never touches the user's own settings or speech text rules
         if (!key_given) o.ctx.settings_key = kSelfTestKey;
         if (!lexicon_given) o.ctx.lexicon_path = join_path(temp_dir(), L"kokoro_sapi_tests\\settings_selftest\\lexicon.json");
-        if (!theme_given) o.theme = theme::Mode::Dark;   // the dialogs are driven through their dark painting
+        if (!theme_given && o.screenshot_dir.empty()) o.theme = theme::Mode::Dark;   // the dialogs are driven through their dark painting
     }
     return o;
 }
@@ -105,6 +112,8 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In
     int rc = 0;
     if (o.set_default) {
         rc = set_default_voice_to_kokoro(true) ? 0 : 1;
+    } else if (!o.screenshot_dir.empty()) {
+        rc = save_screenshots(instance, o.ctx, o.screenshot_dir, o.theme_name);
     } else if (o.ctx.selftest) {
         rc = run_selftest(instance, o.ctx);
     } else if (DialogBoxParamW(instance, MAKEINTRESOURCEW(IDD_MAIN), o.ctx.parent, MainDialogProc, reinterpret_cast<LPARAM>(&o.ctx)) == -1) {

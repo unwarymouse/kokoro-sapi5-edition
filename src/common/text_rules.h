@@ -79,7 +79,15 @@ std::wstring three_digit_words(std::wstring_view d3);     // "934" -> "nine thir
 // hundred"). A '-' right before the first group is "minus " when start of text, whitespace or '(' precedes it. A
 // chain is left alone, whole, when a letter, a digit, ':' or '/' touches it on either side (x86, MP3, 1st, 10:30,
 // 1/2, dates with slashes).
-std::wstring rewrite_numbers(std::wstring_view text);
+// NumberStyle::g2p is the rule for Kokoro's English, whose G2P (misaki's) reads numbers itself, better than the words
+// above for amounts, years, thousands, decimals, ordinals and units ("$5.20", "1999", "8,000,000", "128GB"): of the
+// groups the rule would read, it writes out only a chain with a group of 4 or more digits other than an ISO date
+// dddd-dd-dd (phone numbers: "555-1234" -> "five five five-one two three four"; the G2P would read "five hundred fifty
+// five-twelve thirty four"), a single group of two or more digits with a leading zero and no separator, digit by digit
+// ("007" -> "zero zero seven"; the G2P says "seven"), and the minus sign the rule reads, as "minus " before the number
+// as written ("It was -5 degrees" -> "It was minus 5 degrees": the G2P drops "-5" there). The rest stays as written.
+enum class NumberStyle { words, g2p };
+std::wstring rewrite_numbers(std::wstring_view text, NumberStyle style = NumberStyle::words);
 // Links, left to right: "http://" or "https://" (any case) not glued to a letter, digit or one of - _ @ / \ (after a
 // '.' one starts a new address: "here.https://x.y"), up to its end; "www." not glued to a letter, digit or one of
 // . - _ @ / \, up to its end; an e-mail address ([A-Za-z0-9._%+-]+ "@" a domain ending in "." and 2 or more letters);
@@ -103,7 +111,16 @@ std::wstring rewrite_numbers(std::wstring_view text);
 // address) has no name: "link". `run`, when given: its `link` says that the text goes on with a link the piece before
 // was cut in (a link heavier than a piece has no space to cut at), whose rest, up to where a link ends, is left out
 // like the link itself; it comes back true when the text ends in a link.
-std::wstring rewrite_links(std::wstring_view text, LinkMode mode, size_t max_site_label = 0, RunState* run = nullptr);   // http(s)://, www., name.tld/path, e-mail
+// `words` are what is said: "link", "link to " and " dot " in English (link_words), in the voice's language for the
+// others.
+struct LinkWords { std::wstring_view link, link_to, dot; };
+// The words for a voice's language (BCP-47: "es-ES", "fr-FR", "it-IT", "pt-BR", "hi-IN"; by the primary subtag, without
+// ASCII case): Spanish "enlace", "enlace a ", " punto "; French "lien", "lien vers ", " point "; Italian "link", "link
+// a ", " punto "; Portuguese "link", "link para ", " ponto "; Hindi "लिंक", "लिंक ", " डॉट ". English for any other
+// language and for an empty one.
+const LinkWords& link_words(std::string_view language);
+std::wstring rewrite_links(std::wstring_view text, LinkMode mode, size_t max_site_label = 0, RunState* run = nullptr,
+                           const LinkWords& words = link_words({}));   // http(s)://, www., name.tld/path, e-mail
 // Spec §3.4a symbol runs: a run of more than `keep` consecutive characters that are neither letters, digits nor
 // whitespace keeps its first `keep` characters and loses the rest: "!@$@$!@!@%$" -> "!@$", "Wow!!!!!! Really???" ->
 // "Wow!!! Really???". A character is a code point (a surrogate pair is one) with what extends it: combining marks (no
@@ -178,12 +195,15 @@ std::wstring apply_censor(std::wstring_view text, const std::vector<std::wstring
 // rules.roman_numerals, before the bias, which spells acronyms as single capital letters ("ID" -> "I D") that the
 // rule must never read as numerals, and the number rule reads the digits it writes; the bias, apply_bias,
 // only when english_voice and `bias` is given and not empty: the caller loads the dictionary that rules.bias names,
-// whose words are English; censor only when rules.censor_enabled; numbers only when english_voice && rules.numbers).
+// whose words are English; censor only when rules.censor_enabled, with default_censor_words() (English) only for an
+// english_voice: a list of the user's own applies to every voice; numbers only when english_voice && rules.numbers, in
+// NumberStyle::g2p, as Kokoro's English G2P reads the rest).
 // The symbol-run and letter rules keep 3.
 // The censor uses default_censor_words() when rules.censor_words is empty, and "bleep" when rules.censor_replacement is.
 // `run` goes to the four shortening rules, each of which reads and leaves its own part; a rule that is off leaves its
 // part at 0 (none).
+// `language` is the voice's (BCP-47, the catalogue's): a voice that is not English says links in it (link_words).
 std::wstring apply_text_rules(std::wstring_view text, const TextRules& rules, bool english_voice, RunState* run = nullptr,
-                              const BiasDictionary* bias = nullptr);
+                              const BiasDictionary* bias = nullptr, std::string_view language = {});
 
 } // namespace kokoro_sapi

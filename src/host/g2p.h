@@ -1,31 +1,50 @@
 #pragma once
-#include <functional>
+#include <mutex>
 #include <string>
 #include <string_view>
+#include <vector>
+#include "g2p_en.h"
+#include "voice_catalogue.h"
 
-// The seam between the host and the English G2P (misaki's lexicon G2P ported to C++: src/g2p_en, the static library
-// kokoro_g2p_en). The host owns this header and eSpeak NG; the English G2P owns its lexicons and rules and never calls
-// eSpeak NG itself: for a word its lexicons cannot place it calls the fallback it is given.
+// Text -> Kokoro phonemes for every voice of the catalogue, as the reference pipeline (kokoro 0.9.4 KPipeline) makes
+// them: English through misaki's lexicon G2P (src/g2p_en, kokoro_g2p_en) with eSpeak NG for the words its lexicons
+// lack, the other languages through eSpeak NG and misaki's EspeakG2P mapping (espeak_g2p.h). eSpeak NG must be
+// initialized (espeak_initialize) before the first phonemes().
 //
-// When src/g2p_en/CMakeLists.txt exists and defines the target kokoro_g2p_en, src/host links it and defines
-// KOKORO_HAVE_G2P_EN, and English voices go through english_phonemes(); until then they use espeak_g2p.h's
-// espeak_english_g2p (eSpeak NG alone).
-namespace kokoro_sapi::g2p {
+// English lexicons are misaki's us_gold/us_silver/gb_gold/gb_silver.json in <model_dir>\lexicon. A dialect whose
+// lexicons cannot be loaded does not stop the host: its voices fall back to eSpeak NG alone for the whole text
+// (espeak_english_g2p), which is logged once and shown in describe().
+namespace kokoro_sapi::host {
 
-// misaki EspeakFallback.__call__ for ONE word (misaki passes MToken(text=word, tag='NN'); the tag is not used):
-// `word_utf8` is the token's text as misaki has it (it may carry an apostrophe, a hyphen or a trailing full stop:
-// "O'Reilly", "mmm-hmm", "St."), `british` selects en-gb over en-us. Returns the Kokoro-vocabulary phonemes, rating 2
-// in misaki's terms, or "" when eSpeak NG gives nothing (misaki's (None, None)). Thread-safe (it takes eSpeak NG's
-// lock); never throws. The host's implementation is host::espeak_word_fallback (espeak_g2p.h).
-using EspeakWordFallback = std::function<std::string(std::string_view word_utf8, bool british)>;
+constexpr wchar_t kLexiconFolderName[] = L"lexicon";   // <model_dir>\lexicon\*.json
 
-// Implemented by kokoro_g2p_en: misaki en.G2P(trf=False, british=british, fallback=EspeakFallback(british), unk='')
-// followed by KPipeline's tokens_to_ps, chunks joined by one space and stripped: exactly the "phonemes" field of
-// tests/fixtures/g2p/en-us.json and en-gb.json for their "text". `text_utf8` is one piece of the engine's text (after
-// its text rules: numbers, symbols and abbreviations already spelled out), normally one sentence, at most a few hundred
-// characters; it may be empty or punctuation only. The result may be longer than the model's 510 tokens; the host
-// splits it. Called on the host's synthesis thread only, never concurrently; it may call `fallback` any number of
-// times. Must not throw (std::bad_alloc aside, which the host catches).
-std::string english_phonemes(std::string_view text_utf8, bool british, const EspeakWordFallback& fallback);
+class G2P {
+public:
+    // Points the English G2P at `lexicon_dir` and loads the dialect of `preload_british` now (the catalogue default
+    // voice's), the other one on its first use. Never fails: a dialect that fails is recorded (log and describe()).
+    void load(const std::wstring& lexicon_dir, bool preload_british);
 
-} // namespace kokoro_sapi::g2p
+    // The phonemes of `text` (UTF-8, one piece of the engine's text) for `voice`, in the chunks the reference runs the
+    // model on: for English KPipeline.en_tokenize's chunks of at most 510 phonemes, for the other languages (and English
+    // without its lexicons) the whole text as one string (the host's split_tokens cuts it if it is too long). Chunks
+    // with nothing in them are left out; text with nothing to say gives none. False only when eSpeak NG fails (no
+    // voice for the language, not initialized), with `error`. Called on the synthesis thread (and by tests).
+    bool phonemes(const VoiceInfo& voice, std::string_view text, std::vector<std::string>& chunks, std::string& error);
+
+    // "English lexicon G2P (us loaded, gb on first use)", "English: eSpeak NG only (lexicon: <why>)" and so on, for
+    // the backend's name (HELLO_OK) and the log. Fixed at load(): a dialect that fails later is only logged.
+    const std::string& describe() const { return describe_; }
+    // Whether English in that dialect goes through the lexicons: loading it now when it has not been tried yet.
+    bool lexicon_ready(bool british);
+    // Bytes held by the lexicons loaded so far.
+    size_t lexicon_bytes() const { return english_.memory_bytes(); }
+
+private:
+    enum class State { untried, ready, failed };
+    g2p_en::EnglishG2P english_;
+    std::mutex mutex_;      // state_ (lexicon_ready may be asked from any thread)
+    State state_[2] = {State::untried, State::untried};   // [british]
+    std::string describe_ = "English: eSpeak NG only (no lexicon loaded)";
+};
+
+} // namespace kokoro_sapi::host
