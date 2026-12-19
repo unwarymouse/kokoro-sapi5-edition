@@ -11,6 +11,9 @@ namespace {
 constexpr DWORD kFlushMs = 2000;
 // Clients keep two requests in flight, a few seconds of audio; this much unread means the client is broken.
 constexpr size_t kMaxQueuedBytes = size_t{256} << 20;
+// How long a superseded host (ServerOptions) waits without a client: past the moment between a host's start and the
+// connection of the client that started it, or between two connections of one client.
+constexpr ULONGLONG kSupersededIdleMs = 5000;
 } // namespace
 
 Server::Server(const ServerOptions& opts, ISynthBackend& synth, Logger& log) : opts_(opts), synth_(synth), log_(log) {
@@ -143,7 +146,7 @@ int Server::run() {
                 if (w == WAIT_TIMEOUT) {
                     reap_sessions();
                     if (idle_expired()) {
-                        log_.log("idle exit: no client for %d s", opts_.idle_seconds);
+                        log_.log("idle exit: no client for %llu s", (GetTickCount64() - last_activity_) / 1000);
                         request_shutdown();
                     }
                     continue;
@@ -219,7 +222,9 @@ bool Server::idle_expired() {
     }
     const ULONGLONG last = last_activity_.load();   // read before now: a later store cannot make the difference wrap
     const ULONGLONG now = GetTickCount64();
-    return now > last && now - last >= static_cast<ULONGLONG>(opts_.idle_seconds) * 1000;
+    if (now <= last) return false;
+    if (now - last >= static_cast<ULONGLONG>(opts_.idle_seconds) * 1000) return true;
+    return now - last >= kSupersededIdleMs && opts_.superseded && opts_.superseded();
 }
 
 void Server::serve(std::shared_ptr<Connection> conn) {

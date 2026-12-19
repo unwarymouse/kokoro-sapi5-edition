@@ -8,6 +8,7 @@
 #include <cwctype>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -214,6 +215,16 @@ void shutdown_one(const std::wstring& pipe_name) {
     wait_for_exits(stopping);
 }
 
+// True when the voice token names another folder's host: Kokoro TTS was reinstalled elsewhere (or a development build
+// answered for it) while a program that still had the old engine loaded kept this host, or started it again. The
+// installed engine refuses this host ("another program answered on the voice pipe"), so it must not idle on the user's
+// pipe for ten minutes. No token (uninstalled, or never registered): no other host is wanted, false.
+bool another_install_took_over() {
+    const std::optional<MachineSettings> machine = load_machine_settings();
+    if (!machine) return false;
+    return !is_image_of(process_image(GetCurrentProcess()), join_path(join_path(machine->install_dir, L"bin"), L"KokoroSapiHost.exe"));
+}
+
 int serve(const Args& a) {
     Logger& log = global_log();
     log.open(join_path(log_dir(), L"host.log"));
@@ -233,7 +244,8 @@ int serve(const Args& a) {
             priority = HostPriority::normal_not_raised;
         }
     }
-    host::ServerOptions opts{a.pipe.empty() ? host_pipe_name() : a.pipe, a.idle_seconds};
+    host::ServerOptions opts{a.pipe.empty() ? host_pipe_name() : a.pipe, a.idle_seconds, nullptr};
+    if (a.pipe.empty()) opts.superseded = another_install_took_over;   // a test's private pipe is in nobody's way
     if (opts.pipe_name.empty()) {   // host_pipe_name: the process token's user SID could not be read
         log.log("not serving: cannot determine the current user (its SID is part of the pipe name)");
         return kExitBadArguments;

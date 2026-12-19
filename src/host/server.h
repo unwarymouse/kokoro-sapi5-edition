@@ -3,6 +3,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -14,7 +15,14 @@
 
 namespace kokoro_sapi::host {
 
-struct ServerOptions { std::wstring pipe_name; int idle_seconds = 600; };
+struct ServerOptions {
+    std::wstring pipe_name;
+    int idle_seconds = 600;
+    // When given: true once this host is no longer the one the voice's clients accept (another install has taken over).
+    // Asked only while no client is connected; such a host then exits after a few seconds instead of idle_seconds, as
+    // it would hold the pipe name against the host those clients want.
+    std::function<bool()> superseded;
+};
 
 class Server {
 public:
