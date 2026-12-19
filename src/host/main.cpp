@@ -287,7 +287,20 @@ int check_voice(const std::wstring& folder) {
     return kExitLoadFailed;
 }
 
+// Windows gives a new process the processors its parent may run on, and its priority class when that is idle or below
+// normal. The program that happens to start the host is only its first client: one held to a single processor (an old
+// game, `start /affinity`) or running in the background must not slow down the speech of every program after it.
+void leave_parents_limits() {
+    DWORD_PTR allowed = 0, all = 0;   // both stay 0 when the threads span processor groups: nothing to widen then
+    if (GetProcessAffinityMask(GetCurrentProcess(), &allowed, &all) && allowed != all)
+        SetProcessAffinityMask(GetCurrentProcess(), all);   // fails in a job that sets the processors itself: they stay
+    const DWORD priority = GetPriorityClass(GetCurrentProcess());
+    if (priority == IDLE_PRIORITY_CLASS || priority == BELOW_NORMAL_PRIORITY_CLASS)
+        SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);
+}
+
 int serve(const Args& a) {
+    leave_parents_limits();   // before the threads are created and the priority is raised below
     Logger& log = global_log();
     log.open(join_path(log_dir(), L"host.log"));
     // The threads first: the priority depends on them.

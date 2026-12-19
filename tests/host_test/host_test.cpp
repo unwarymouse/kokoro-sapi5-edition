@@ -374,6 +374,29 @@ int wmain(int argc, wchar_t** argv) {
       HostClient last; CHECK(last.connect(dying, 30000, [] { return false; }, e) == HostClient::ConnectResult::Ok && last.send_shutdown(), "and that one is shut down");
       Frame f; last.read(f, 5000); }
 
+    std::printf("9c. a host started by a program of idle priority that is held to one processor takes over neither\n");
+    { HostLocation held = loc; held.pipe_override = loc.pipe_override + L".held"; held.idle_seconds = 2;
+      held.threads = std::min(logical_processor_count(), kMaxSynthThreads);   // every processor: not raised above normal
+      DWORD_PTR mine = 0, all = 0;
+      GetProcessAffinityMask(GetCurrentProcess(), &mine, &all);
+      const DWORD my_priority = GetPriorityClass(GetCurrentProcess());
+      SetProcessAffinityMask(GetCurrentProcess(), mine & (~mine + 1));   // the lowest of them
+      SetPriorityClass(GetCurrentProcess(), IDLE_PRIORITY_CLASS);
+      HANDLE p = nullptr; std::wstring e;
+      const bool spawned = HostClient::spawn_host(held, &p, e);
+      SetPriorityClass(GetCurrentProcess(), my_priority);
+      SetProcessAffinityMask(GetCurrentProcess(), mine);
+      CHECK(spawned && wait_for_pipe(HostClient::pipe_name(held), 10000), "its pipe is up");
+      DWORD_PTR host_mask = 0, host_all = 0;
+      const bool read = p && GetProcessAffinityMask(p, &host_mask, &host_all);
+      const DWORD host_priority = p ? GetPriorityClass(p) : 0;
+      std::printf("  priority class 0x%lX, processors 0x%llX of 0x%llX\n", static_cast<unsigned long>(host_priority),
+                  static_cast<unsigned long long>(host_mask), static_cast<unsigned long long>(host_all));
+      CHECK(read && host_mask == host_all, "it may run on every processor");
+      CHECK(host_priority == NORMAL_PRIORITY_CLASS || host_priority == ABOVE_NORMAL_PRIORITY_CLASS, "its priority is normal or above");
+      DWORD code = 99; CHECK(p && wait_exit(p, 15000, &code) && code == 0, "it exits when idle");
+      if (p) CloseHandle(p); }
+
     std::printf("10. a client that stops reading holds up nobody else\n");
     { HostClient a, b; std::wstring e;
       const bool both = a.connect(loc, 30000, [] { return false; }, e) == HostClient::ConnectResult::Ok &&
