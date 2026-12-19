@@ -82,6 +82,7 @@ private:
     bool take_skip();
     void complete_skip(size_t first, long current);
     // host side
+    bool choose_voice();
     Outcome prepare();
     void rewrite_pieces();
     HRESULT connect();                                // S_FALSE: aborted while connecting
@@ -291,16 +292,16 @@ void SpeakSession::complete_skip(size_t first, long current) {
     skip_count_ = 0;
 }
 
-// The voice (the user's choice when the catalogue has it, else the token's default, else the catalogue's own default),
-// what each piece says, and a connection to the host (none when the text rules left nothing to say).
-SpeakSession::Outcome SpeakSession::prepare() {
+// The voice: the user's choice when the catalogue has it, else the token's default, else the catalogue's own default.
+// Chosen before the text is cut, which goes by its language. False (logged): there is no catalogue.
+bool SpeakSession::choose_voice() {
     paths_ = engine_.paths();
     std::string problem;
     const VoiceCatalogue& catalogue = engine_.catalogue().current(catalogue_path(paths_.model_dir), problem);
     if (!problem.empty()) engine_log().log("voice catalogue: %s", problem.c_str());
     if (catalogue.empty()) {
         engine_log().log("no voice catalogue in %ls: nothing can speak", paths_.model_dir.c_str());
-        return fail(E_FAIL);
+        return false;
     }
     const std::wstring wanted = settings_.active_voice.empty() ? paths_.default_voice : settings_.active_voice;
     const VoiceInfo* voice = catalogue.find(wanted);
@@ -312,6 +313,11 @@ SpeakSession::Outcome SpeakSession::prepare() {
     voice_ = *voice;
     voice_id_ = voice_.id;
     voice_utf8_ = to_utf8(voice_.id);
+    return true;
+}
+
+// What each piece says, and a connection to the host (none when the text rules left nothing to say).
+SpeakSession::Outcome SpeakSession::prepare() {
     rewrite_pieces();
     if (std::all_of(pieces_.begin(), pieces_.end(), [](const Piece& p) { return p.silent; })) return Outcome::Done;
     const HRESULT hr = connect();
@@ -571,10 +577,12 @@ HRESULT SpeakSession::run(const SPVTEXTFRAG* frags) {
             engine_log().log("speak: no speech, %zu fragments, %zu bookmarks queued, %llu ms", plan.size(), marks.size(), GetTickCount64() - t0);
         return S_OK;
     }
+    const bool has_text = std::any_of(plan.begin(), plan.end(), [](const PlanItem& item) { return item.kind == PlanItem::Kind::Text; });
+    const bool voice_found = has_text && choose_voice();
     steps_ = build_steps(plan, kMaxPieceWeight, quick_start_cut(settings_.quick_start, voice_.language));
     for (size_t s = 0; s < steps_.size(); ++s)
         if (steps_[s].kind == SpeakStep::Kind::Piece) pieces_.push_back({s});
-    Outcome outcome = pieces_.empty() ? Outcome::Done : prepare();   // silences alone need no host
+    Outcome outcome = pieces_.empty() ? Outcome::Done : voice_found ? prepare() : fail(E_FAIL);   // silences alone need no host
     if (outcome == Outcome::Done) outcome = execute();
     if (outcome == Outcome::Done && (site_->GetActions() & SPVES_SKIP) && take_skip()) complete_skip(pieces_.size(), 0);
     if (!in_flight_.empty() || !cancelled_.empty() || stream_suspect_) cancel_outstanding();
