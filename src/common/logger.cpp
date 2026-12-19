@@ -2,7 +2,9 @@
 #include <windows.h>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 #include <locale.h>
+#include <vector>
 #include "paths.h"
 
 namespace kokoro_sapi {
@@ -11,9 +13,10 @@ namespace {
 constexpr LONGLONG kRotateBytes = 1024 * 1024;
 
 // printf converts %ls arguments through the formatting locale. The default "C" locale fails on anything
-// outside ASCII, so the log formats with a UTF-8 locale (UCRT, Windows 10 1803 and later).
+// outside ASCII, so the log formats with a UTF-8 locale (UCRT, Windows 10 1803 and later). LC_CTYPE alone: with LC_ALL
+// the user's regional format would come too, and write "rtf 0,304" where it has a decimal comma.
 struct Utf8Locale {
-    _locale_t locale = _create_locale(LC_ALL, ".UTF-8");
+    _locale_t locale = _create_locale(LC_CTYPE, ".UTF-8");
     ~Utf8Locale() { if (locale) _free_locale(locale); }
 };
 
@@ -32,9 +35,37 @@ std::string format_message(const char* fmt, va_list args) {
     return text;
 }
 
+constexpr DWORD kShareAll = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+
+// FILE_SHARE_DELETE: another process may rotate the file meanwhile (a line then ends up in .1), and this open does not
+// fail while it does.
 HANDLE open_for_append(const std::wstring& path) {
-    return CreateFileW(path.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS,
-                       FILE_ATTRIBUTE_NORMAL, nullptr);
+    return CreateFileW(path.c_str(), FILE_APPEND_DATA, kShareAll, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+}
+
+bool is_full(HANDLE file) {
+    LARGE_INTEGER size{};
+    return GetFileSizeEx(file, &size) && size.QuadPart >= kRotateBytes;
+}
+
+// Renames a full log to <path>.1. Several processes write sapi.log and may find it full together: the size is checked
+// again on the very handle that is renamed, so the new file the first of them started is never renamed over the .1 that
+// it has just made. A failure (a program holds one of the two files) leaves the log to grow until the next line.
+void rotate(const std::wstring& path) {
+    const HANDLE file = CreateFileW(path.c_str(), DELETE | FILE_READ_ATTRIBUTES, kShareAll, nullptr, OPEN_EXISTING,
+                                    FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return;
+    if (is_full(file)) {
+        const std::wstring old = path + L".1";
+        const size_t name_bytes = old.size() * sizeof(wchar_t);
+        std::vector<BYTE> buffer(sizeof(FILE_RENAME_INFO) + name_bytes);   // with room for the terminator
+        auto* const info = reinterpret_cast<FILE_RENAME_INFO*>(buffer.data());
+        info->ReplaceIfExists = TRUE;
+        info->FileNameLength = static_cast<DWORD>(name_bytes);
+        std::memcpy(info->FileName, old.c_str(), name_bytes);
+        SetFileInformationByHandle(file, FileRenameInfo, info, static_cast<DWORD>(buffer.size()));
+    }
+    CloseHandle(file);
 }
 } // namespace
 
@@ -70,10 +101,9 @@ void Logger::log(const char* fmt, ...) {
     std::lock_guard lock(mutex_);
     HANDLE file = open_for_append(path_);
     if (file == INVALID_HANDLE_VALUE) return;
-    LARGE_INTEGER size{};
-    if (GetFileSizeEx(file, &size) && size.QuadPart >= kRotateBytes) {
+    if (is_full(file)) {
         CloseHandle(file);
-        MoveFileExW(path_.c_str(), (path_ + L".1").c_str(), MOVEFILE_REPLACE_EXISTING);
+        rotate(path_);
         file = open_for_append(path_);
         if (file == INVALID_HANDLE_VALUE) return;
     }

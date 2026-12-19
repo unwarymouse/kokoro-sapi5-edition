@@ -85,8 +85,9 @@ Source: "{#StageDir}\bin\KokoroVoiceSettings.exe"; DestDir: "{app}\bin"; Flags: 
 Source: "{#StageDir}\espeak-ng-data\*"; Excludes: "*.old"; DestDir: "{app}\espeak-ng-data"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; The model folder: kokoro-v1.0.onnx (the fp32 Kokoro-82M v1.0 model, 325 MB, read only by the host), its 41 voices
 ; (voices\<id>.bin), the voice catalogue (voices.json, which the Settings window reads too) and misaki's English lexicons
-; (lexicon\*.json).
-Source: "{#StageDir}\model\*"; Excludes: "*.old"; DestDir: "{app}\model"; Flags: ignoreversion recursesubdirs createallsubdirs
+; (lexicon\*.json). uninsrestartdelete: a host that a screen reader starts again during the uninstall holds the model
+; while it loads it, and the 325 MB file would stay behind for good.
+Source: "{#StageDir}\model\*"; Excludes: "*.old"; DestDir: "{app}\model"; Flags: ignoreversion recursesubdirs createallsubdirs uninsrestartdelete
 Source: "{#StageDir}\LICENSES\*"; Excludes: "*.old"; DestDir: "{app}\LICENSES"; Flags: ignoreversion
 ; The normalization bias dictionaries (spec 3.4a); the uninstaller removes them, and the folder with {app}.
 Source: "{#StageDir}\bias\*.json"; DestDir: "{app}\bias"; Flags: ignoreversion
@@ -141,8 +142,10 @@ var
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   { On an upgrade, stop the running hosts so the host exe and the runtime DLLs can be replaced (it waits for them to
-    exit). }
-  if (CurStep = ssInstall) and FileExists(ExpandConstant('{app}\bin\KokoroSapiHost.exe')) then
+    exit). Once more when everything is in place: a screen reader that speaks with Kokoro TTS while Setup copies starts a
+    host again, which loaded the old model, lexicons and catalogue and would serve them until that program exits. Its
+    next utterance starts a new host. }
+  if ((CurStep = ssInstall) or (CurStep = ssPostInstall)) and FileExists(ExpandConstant('{app}\bin\KokoroSapiHost.exe')) then
     Exec(ExpandConstant('{app}\bin\KokoroSapiHost.exe'), '--shutdown-all', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 

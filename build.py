@@ -475,8 +475,16 @@ def require_onnxruntime() -> Path:
         if not ORT_ZIP.exists() or sha256(ORT_ZIP) != ORT_SHA:
             sys.exit(f"{ORT_ZIP.relative_to(ROOT).as_posix()} missing or damaged: run `python build.py fetch`")
         BUILD.mkdir(exist_ok=True)
+        # Unpacked beside its place and moved there whole: an unpack cut short would leave half a DLL that the check
+        # above takes for a good one ever after.
+        tmp = BUILD / "onnxruntime.unpack"
+        for left in (tmp, ORT_DIR):
+            if left.exists():
+                shutil.rmtree(left)
         with zipfile.ZipFile(ORT_ZIP) as z:
-            z.extractall(BUILD)
+            z.extractall(tmp)
+        (tmp / ORT_DIR.name).rename(ORT_DIR)
+        shutil.rmtree(tmp)
     return ORT_DIR
 
 
@@ -614,6 +622,34 @@ def stage_problem() -> str | None:
     return None
 
 
+def stale_stage_problem() -> str | None:
+    """None when dist/stage is what `stage` would put there now; else what is not. For the installer, which packs the
+    stage as it finds it: binaries built since (or not built since VERSION was raised), and the model files against their
+    pins by hash (stage checks their sizes only, and every voice file has the same size)."""
+    built_version = BUILD / "x64" / "generated" / "version.h"
+    if built_version.is_file() and f'"{VERSION}"' not in built_version.read_text(encoding="utf-8"):
+        return f"the binaries were not built as version {VERSION}: run `python build.py build` first"
+    sources = {f"bin/{arch}/KokoroSapi.dll": BUILD / arch / "src" / "engine" / "KokoroSapi.dll" for arch in ARCHES}
+    sources["bin/KokoroSapiHost.exe"] = BUILD / "x64" / "src" / "host" / "KokoroSapiHost.exe"
+    sources["bin/KokoroVoiceSettings.exe"] = BUILD / "x64" / "src" / "settings" / "KokoroVoiceSettings.exe"
+    sources.update({f"bin/{name}": ORT_DIR / "lib" / name for name in ORT_DLLS})
+    sources[f"model/{CATALOGUE.name}"] = CATALOGUE
+    sources.update({f"bias/{f.name}": f for f in (ROOT / "data" / "bias").glob("*.json")})
+    sources.update({f"LICENSES/{f.name}": f for f in (ROOT / "LICENSES").iterdir()})
+    for rel, source in sources.items():
+        if not (STAGE / rel).is_file():
+            return f"{rel} is missing"
+        if source.is_file() and sha256(source) != sha256(STAGE / rel):
+            return f"{rel} is not the current {source.relative_to(ROOT).as_posix()}"
+    pins = {p["path"]: p["sha256"] for p in kokoro_pins()}
+    files = {MODEL_FILE: MODEL_FILE} | {f"voices/{v['id']}.bin": f"voices/{v['id']}.bin" for v in catalogue_voices()} | \
+            {f"lexicon/{f}": f"misaki/{f}" for f in LEXICON_FILES}
+    for rel, pinned in files.items():
+        if sha256(STAGE / "model" / rel) != pins.get(pinned):
+            return f"model/{rel} does not have the SHA-256 pinned in data/{KOKORO_PINS.name}: run `python build.py fetch` first"
+    return None
+
+
 def cmd_stage(args):
     bias = sorted((ROOT / "data" / "bias").glob("*.json"))   # the normalization bias dictionaries (data/bias/README.md)
     if not bias:
@@ -714,6 +750,9 @@ def cmd_installer(args):
     problem = stage_problem() if (STAGE / "bin" / "KokoroSapiHost.exe").exists() else "bin/KokoroSapiHost.exe is missing"
     if problem:
         sys.exit(f"dist/stage is incomplete ({problem}): run `python build.py stage` before `installer`")
+    problem = stale_stage_problem()
+    if problem:
+        sys.exit(f"dist/stage is out of date ({problem}): run `python build.py stage` before `installer`")
     cmd_source_zip(args)   # the other package of the release, beside the setup
     _compile_installer()
     if (ROOT / ".git").exists():
