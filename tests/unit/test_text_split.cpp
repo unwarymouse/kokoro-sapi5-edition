@@ -470,3 +470,12 @@ TEST_CASE("a run of lone low surrogates is cut like any other symbols") {
     }
     CHECK(total == text.size());
 }
+
+TEST_CASE("quick_cut: an apostrophe U+2019 closes no bracket or quote") {
+    const std::wstring tail = L" know where the second one of them went to) he said and left the room";
+    const std::wstring straight = L"(I really don't" + tail, curly = L"(I really don\u2019t" + tail;
+    CHECK(quick_cut(curly, 26, 4, "en-US") == quick_cut(straight, 26, 4, "en-US"));
+    const std::wstring dogs = L"(all of the dogs\u2019 food that was left in the kitchen) he said and left the room";
+    const size_t cut = quick_cut(dogs, 26, 4, "en-US");
+    CHECK((cut == 0 || cut > dogs.find(L')')));
+}

@@ -389,14 +389,18 @@ size_t quick_cut(std::wstring_view piece, size_t target, size_t min_words, std::
     if (words.size() < 2 * min_words) return 0;
     // Brackets and quotes: the words inside one (a straight double quote toggles).
     std::vector<int> depth(words.size(), 0);
-    int open = 0;
+    int open = 0, single = 0;   // single: the U+2018 not closed yet
     bool straight = false;
     size_t w = 0;
     for (size_t i = 0; i < piece.size(); ++i) {
         while (w < words.size() && words[w].offset + words[w].length <= i) ++w;
         const wchar_t c = piece[i];
+        // U+2019 is the apostrophe too: before a letter ("don't"), or with no U+2018 to close ("the dogs' food"), it closes nothing.
+        const bool apostrophe = c == 0x2019 && (single == 0 || (i + 1 < piece.size() && std::iswalpha(piece[i + 1])));
+        if (c == 0x2018) ++single;
+        else if (c == 0x2019 && !apostrophe) --single;
         if (is_open_quote_or_bracket(c)) ++open;
-        else if (is_close_quote_or_bracket(c) && open > 0) --open;
+        else if (is_close_quote_or_bracket(c) && open > 0 && !apostrophe) --open;
         else if (c == L'"') straight = !straight;
         if (w < words.size() && i >= words[w].offset) depth[w] = std::max(depth[w], open + (straight ? 1 : 0));
     }
