@@ -1,5 +1,6 @@
 #include "voice_catalogue.h"
 #include <windows.h>
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <json.hpp>
@@ -85,6 +86,93 @@ bool parse_voice_catalogue(std::string_view text, VoiceCatalogue& out, std::stri
     }
 }
 
+std::wstring added_voices_dir(const std::wstring& model_dir) {
+    const std::wstring root = parent_directory(model_dir);
+    return root.empty() || root == model_dir ? std::wstring() : join_path(root, kVoicesFolderName);
+}
+
+namespace {
+struct AddedLanguage { wchar_t letter; const char* language; const char* espeak; };
+// The first letter of Kokoro's voice ids, for the languages this product speaks (voices.json).
+constexpr AddedLanguage kAddedLanguages[] = {
+    {L'a', "en-US", "en-us"}, {L'b', "en-GB", "en-gb"}, {L'e', "es-ES", "es"}, {L'f', "fr-FR", "fr-fr"},
+    {L'h', "hi-IN", "hi"},    {L'i', "it-IT", "it"},    {L'p', "pt-BR", "pt-br"},
+};
+
+const AddedLanguage* language_of(std::wstring_view id) {
+    for (const AddedLanguage& l : kAddedLanguages)
+        if (!id.empty() && id[0] == l.letter) return &l;
+    return nullptr;
+}
+
+// The names of the folders in `dir` that may be added voices, sorted.
+std::vector<std::wstring> added_ids(const std::wstring& dir) {
+    std::vector<std::wstring> ids;
+    if (dir.empty()) return ids;
+    WIN32_FIND_DATAW found{};
+    const HANDLE find = FindFirstFileW(join_path(dir, L"*").c_str(), &found);
+    if (find == INVALID_HANDLE_VALUE) return ids;
+    do {
+        std::wstring name = found.cFileName;
+        for (wchar_t& c : name)
+            if (c >= L'A' && c <= L'Z') c = static_cast<wchar_t>(c - L'A' + L'a');   // a folder made by hand
+        if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && valid_added_id(name)) ids.push_back(std::move(name));
+    } while (FindNextFileW(find, &found));
+    FindClose(find);
+    std::sort(ids.begin(), ids.end());
+    return ids;
+}
+
+// What tells one state of the added voices from another: their ids and the times and sizes of their files.
+unsigned long long added_stamp(const std::wstring& dir) {
+    unsigned long long hash = 14695981039346656037ull;   // FNV-1a
+    const auto mix = [&hash](unsigned long long value) { hash = (hash ^ value) * 1099511628211ull; };
+    for (const std::wstring& id : added_ids(dir)) {
+        for (const wchar_t c : id) mix(c);
+        for (const wchar_t* extension : {L".onnx", L".bin"}) {
+            WIN32_FILE_ATTRIBUTE_DATA data{};
+            if (!GetFileAttributesExW(join_path(join_path(dir, id), id + extension).c_str(), GetFileExInfoStandard, &data)) data = {};
+            mix(data.ftLastWriteTime.dwHighDateTime);
+            mix(data.ftLastWriteTime.dwLowDateTime);
+            mix(data.nFileSizeLow);
+        }
+    }
+    return hash;
+}
+} // namespace
+
+bool valid_added_id(std::wstring_view id) {
+    if (id.size() < 4 || id.size() > 64 || !language_of(id) || (id[1] != L'f' && id[1] != L'm') || id[2] != L'_') return false;
+    return std::all_of(id.begin(), id.end(), [](wchar_t c) { return (c >= L'a' && c <= L'z') || (c >= L'0' && c <= L'9') || c == L'_'; });
+}
+
+VoiceInfo added_voice(const std::wstring& id, const std::wstring& folder) {
+    VoiceInfo v;
+    const AddedLanguage* language = language_of(id);
+    v.id = id;
+    v.language = language ? language->language : "";
+    v.espeak = language ? language->espeak : "";
+    v.gender = id.size() > 1 && id[1] == L'f' ? "female" : "male";
+    v.folder = folder;
+    bool start = true;   // "am_old_tom" -> "Old Tom"
+    for (const wchar_t c : id.substr(std::min<size_t>(3, id.size()))) {
+        if (c == L'_') { start = true; continue; }
+        if (start && !v.name.empty()) v.name += L' ';
+        v.name += start && c >= L'a' && c <= L'z' ? static_cast<wchar_t>(c - L'a' + L'A') : c;
+        start = false;
+    }
+    if (v.name.empty()) v.name = id;
+    return v;
+}
+
+void append_added_voices(const std::wstring& voices_dir, VoiceCatalogue& c) {
+    for (const std::wstring& id : added_ids(voices_dir)) {
+        const std::wstring folder = join_path(voices_dir, id);
+        if (c.find(id) || !file_exists(join_path(folder, id + L".onnx")) || !file_exists(join_path(folder, id + L".bin"))) continue;
+        c.voices.push_back(added_voice(id, folder));
+    }
+}
+
 namespace {
 // load_voice_catalogue; `opened` is false when the file could not even be opened.
 bool load_file(const std::wstring& path, VoiceCatalogue& out, std::string& error, bool& opened) {
@@ -101,6 +189,7 @@ bool load_file(const std::wstring& path, VoiceCatalogue& out, std::string& error
         error = to_utf8(path) + ": " + error;
         return false;
     }
+    append_added_voices(added_voices_dir(parent_directory(path)), out);
     return true;
 }
 } // namespace
@@ -115,13 +204,15 @@ const VoiceCatalogue& VoiceCatalogueCache::current(const std::wstring& path, std
     unsigned long long stamp = 0;   // the file's last-write time; 0: no file
     if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) && !(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
         stamp = (static_cast<unsigned long long>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
-    const bool known = seen_ && stamp == last_write_ && path == path_;
+    const unsigned long long added = added_stamp(added_voices_dir(parent_directory(path)));
+    const bool known = seen_ && stamp == last_write_ && added == added_ && path == path_;
     // Whatever kept the file from being opened (another program holding it) may pass without its last-write time changing.
     if (known && (stamp == 0 || !(unopened_ || catalogue_.empty()))) return catalogue_;
     if (path != path_) catalogue_ = VoiceCatalogue{};   // another install folder: nothing of the old one applies
     seen_ = true;
     path_ = path;
     last_write_ = stamp;
+    added_ = added;
     VoiceCatalogue fresh;
     std::string error;
     bool opened = false;

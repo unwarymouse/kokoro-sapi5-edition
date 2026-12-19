@@ -75,7 +75,8 @@ std::vector<ListedVoice> list_voices(const VoiceCatalogue& catalogue) {
     std::vector<ListedVoice> out;
     out.reserve(catalogue.voices.size());
     for (const VoiceInfo& v : catalogue.voices)
-        out.push_back(ListedVoice{v, language_label(v.language), gender_label(v.gender), quality_label(v.grade)});
+        out.push_back(ListedVoice{v, language_label(v.language), gender_label(v.gender),
+                                  v.added() ? std::wstring(L"Added") : quality_label(v.grade)});
     sort_voices(out, VoiceColumn::language, true);
     return out;
 }

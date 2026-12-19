@@ -6,12 +6,16 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 #include <doctest.h>
 #include <windows.h>
+#include <psapi.h>
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <set>
 #include <sstream>
@@ -697,6 +701,139 @@ TEST_CASE("cancel ends a long synthesis quickly, and the next one runs") {
     const Rendered after = render("af_heart", "Still working.");
     CHECK(after.status == proto::kDoneOk);
     CHECK(!after.pcm.empty());
+}
+
+// ---- voices the user added ----
+
+namespace {
+void put(const std::filesystem::path& path, const std::string& bytes) { std::ofstream(path, std::ios::binary) << bytes; }
+std::string get(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), {}};
+}
+std::string npz(const std::string& table, const std::string& shape, char method = 0) {   // as numpy.savez writes it
+    std::string header = "{'descr': '<f4', 'fortran_order': False, 'shape': " + shape + ", }";
+    header.resize(117, ' ');
+    header += '\n';
+    const std::string npy = std::string("\x93NUMPY\x01\x00", 8) + static_cast<char>(header.size()) + '\0' + header + table;
+    std::string local("PK\x03\x04", 4);
+    local.resize(30);
+    local[8] = method;
+    local[26] = 5;
+    return local + "x.npy" + npy + "PK and the rest of the zip";
+}
+} // namespace
+
+TEST_CASE("an added voice's style table: raw or NumPy, and nothing else") {
+    const auto dir = std::filesystem::temp_directory_path() / L"kokoro_sapi_tests" / L"added_style";
+    std::filesystem::create_directories(dir);
+    const auto file = dir / L"v.bin";
+    const std::string raw = get(join_path(join_path(g_model_dir, kVoicesFolderName), L"af_heart.bin"));
+    std::vector<float> table;
+    std::string error;
+    const auto reads = [&](const std::string& bytes) { put(file, bytes); table.clear(); return VoiceStore::read_added(file.wstring(), table, error); };
+    for (const std::string& good : {raw, npz(raw, "(510, 1, 256)"), npz(raw, "(510, 1, 256)").substr(35)}) {
+        REQUIRE_MESSAGE(reads(good), error);
+        REQUIRE(table.size() == kStyleTableRows * kStyleDim);
+        CHECK(std::memcmp(table.data(), raw.data(), raw.size()) == 0);
+    }
+    std::string nan = raw;
+    nan.replace(400, 4, std::string("\x00\x00\xc0\x7f", 4));
+    for (const std::string& bad : {std::string(), std::string("PK\x03\x04"), raw.substr(1), raw + raw, npz(raw, "(256, 510)"), npz(raw, "(510, 1, 256)", 8),
+                                   npz(raw.substr(500), "(510, 1, 256)").substr(0, 400000), nan}) {
+        error.clear();
+        CHECK_FALSE(reads(bad));
+        CHECK_FALSE(error.empty());
+        CHECK(table.empty());
+    }
+    std::filesystem::remove_all(dir);
+}
+
+TEST_CASE("the backend: voices added beside the model folder") {
+    namespace fs = std::filesystem;
+    // Beside the test's model folder, so that the model can be a hard link
+    const fs::path root = fs::path(parent_directory(g_model_dir)) / L"added_voice_test";
+    fs::remove_all(root);
+    fs::create_directories(root / L"model" / L"voices");
+    const auto link = [](const fs::path& from, const fs::path& to) {
+        std::error_code ec;
+        fs::create_directories(to.parent_path());
+        fs::create_hard_link(from, to, ec);
+        if (ec) fs::copy_file(from, to);
+    };
+    const fs::path source = g_model_dir;
+    link(source / kModelFileName, root / L"model" / kModelFileName);
+    link(source / L"voices" / L"af_heart.bin", root / L"model" / L"voices" / L"af_heart.bin");
+    fs::copy_file(source / kCatalogueFileName, root / L"model" / kCatalogueFileName);
+    const auto add = [&](const std::wstring& id) {
+        link(source / kModelFileName, root / L"voices" / id / (id + L".onnx"));
+        fs::copy_file(source / L"voices" / L"am_michael.bin", root / L"voices" / id / (id + L".bin"));
+    };
+    add(L"am_first");
+    const SynthTuning tuning = synth_tuning(choose_synth_threads(0, 0, performance_core_count(), logical_processor_count()).count);
+    std::string error;
+    CHECK_MESSAGE(check_added_voice((root / L"voices" / L"am_first").wstring(), tuning, error), error);
+    {
+        const auto b = make_kokoro_backend();
+        REQUIRE_MESSAGE(b->load(BackendPaths{(root / L"model").wstring(), g_espeak_data, L"am_first"}, tuning, error), error);
+        const auto samples = [&](const char* voice) {
+            size_t n = 0;
+            const uint32_t status = b->synthesize(voice, "The quick brown fox.", 1.0f, [] { return false; }, [&](std::vector<int16_t>&& pcm) { n += pcm.size(); }, error);
+            return status == proto::kDoneOk ? n : 0;
+        };
+        const auto private_mb = [] {
+            PROCESS_MEMORY_COUNTERS_EX m{};
+            GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&m), sizeof m);
+            return static_cast<double>(m.PrivateUsage) / 1048576.0;
+        };
+        const double one = private_mb();
+        CHECK(samples("am_first") > 12000);
+        CHECK(samples("af_heart") > 12000);   // Kokoro's own model, loaded only now
+        const double two = private_mb();
+        std::printf("  a second model: %.0f MB\n", two - one);
+        CHECK(two - one > 200);
+        CHECK_FALSE(b->has_voice("am_second"));
+        add(L"am_second");   // while the host runs
+        CHECK(b->has_voice("am_second"));
+        CHECK(samples("am_second") > 12000);
+        CHECK(private_mb() - two < 150);   // in place of am_first's model
+        put(root / L"voices" / L"am_second" / L"am_second.bin", "damaged");
+        CHECK(samples("am_second") > 12000);   // the default voice speaks for it
+        CHECK_FALSE(check_added_voice((root / L"voices" / L"am_second").wstring(), tuning, error));
+        CHECK(error.find("am_second.bin") != std::string::npos);
+        fs::remove_all(root / L"voices" / L"am_second");   // its model was read and let go: nothing holds the files
+        CHECK_FALSE(b->has_voice("am_second"));
+        // A cancel reaches a model that loads after it
+        b->cancel();
+        CHECK(b->synthesize("am_first", "The quick brown fox.", 1.0f, [] { return false; }, [](std::vector<int16_t>&&) {}, error) == proto::kDoneCancelled);
+        b->reset_cancel();
+        CHECK(samples("am_first") > 12000);
+    }
+    fs::remove(root / L"voices" / L"am_first" / L"am_first.onnx");
+    put(root / L"voices" / L"am_first" / L"am_first.onnx", "no model");
+    CHECK_FALSE(check_added_voice((root / L"voices" / L"am_first").wstring(), tuning, error));
+    {   // the user's voice is broken when the host starts: Kokoro's own model loads
+        const auto b = make_kokoro_backend();
+        CHECK_MESSAGE(b->load(BackendPaths{(root / L"model").wstring(), g_espeak_data, L"am_first"}, tuning, error), error);
+    }
+    fs::remove_all(root);
+}
+
+TEST_CASE("an added English voice gets eSpeak NG's phonemes, without language flags") {
+    std::string error, with_flags, without;
+    REQUIRE_MESSAGE(espeak_initialize(g_espeak_data, error), error);
+    G2P g2p;
+    g2p.load(join_path(g_model_dir, kLexiconFolderName), false);
+    std::vector<std::string> added, own;
+    const char* text = "The record was read at the caf\u00e9, d\u00e9j\u00e0 vu.";
+    REQUIRE(g2p.phonemes(added_voice(L"am_tom", L"x"), text, added, error));
+    REQUIRE(g2p.phonemes(added_voice(L"am_tom", L""), text, own, error));
+    REQUIRE(espeak_english_g2p(text, false, without, error, true));
+    REQUIRE(added.size() == 1);
+    CHECK(added[0] == without);
+    CHECK(own != added);
+    REQUIRE(espeak_english_g2p("\u043f\u0440\u0438\u0432\u0435\u0442 there", false, without, error, true));
+    CHECK(without.find('(') == std::string::npos);
 }
 
 int main(int argc, char** argv) {

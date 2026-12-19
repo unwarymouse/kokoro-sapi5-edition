@@ -22,6 +22,9 @@ public:
     size_t loaded() const { return table_.size(); }
     // Parses a voice file's bytes into a table; false unless it is kVoiceFileBytes long.
     static bool parse(const std::vector<char>& bytes, std::vector<float>& table);
+    // An added voice's <id>.bin: the same table, as it is or as the NumPy file (an uncompressed .npz or .npy) that Kokoro
+    // Voice Trainer writes. False, with a one-line `error`, for anything else or a value that is no finite number.
+    static bool read_added(const std::wstring& path, std::vector<float>& table, std::string& error);
 private:
     std::wstring dir_;
     std::map<std::wstring, std::vector<float>> table_;   // id (lower case) -> kStyleTableRows * kStyleDim floats

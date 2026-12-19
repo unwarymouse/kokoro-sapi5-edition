@@ -27,7 +27,7 @@ You need:
 
 Nothing else has to be installed first.
 
-1. Download `KokoroTTS-Setup-1.0.3.exe`.
+1. Download `KokoroTTS-Setup-1.1.0.exe`.
 2. Run it. When Windows asks whether the app may make changes to your device, answer Yes: the voice is
    installed for everyone who uses the computer.
 3. Click Next on each page. On the licence page, choose "I accept the agreement" first. The suggested folder,
@@ -105,7 +105,7 @@ or two) and then says "Voice ready:" and the voice's name below the tabs, or wha
 
 ### Voice tab
 
-- **Voices**: the 41 voices, with language, gender and quality. Click a column heading to sort by it.
+- **Voices**: the 41 voices and the ones you added, with language, gender and quality ("Added" for yours). Click a column heading to sort by it.
   "(active)" marks the voice Kokoro TTS speaks with, and the line above the list names it.
 - **Use selected voice**: makes the selected voice the active one (OK or Apply saves it).
 - **Test voice**: speaks the text from "Text to speak" (below the tabs) with the voice selected in the list,
@@ -113,6 +113,10 @@ or two) and then says "Voice ready:" and the voice's name below the tabs, or wha
   plays the voice directly, so the Speech text rules are not applied; Speak below the tabs tests everything
   together, through Windows speech. Selecting a voice of another language puts a sentence in that language
   into "Text to speak", unless you typed your own.
+- **Add voice**: adds a voice made with Kokoro Voice Trainer. Choose the voice's zip as it is: Kokoro TTS
+  unpacks it, tries it, and Windows asks for permission to copy it into the `voices` folder of the program
+  folder. Then press Use selected voice and OK. See [Voices of your own](#voices-of-your-own).
+- **Remove voice**: deletes the selected voice, when it is one you added.
 - **Refresh**: reads the voice list again.
 - **Speed**: in steps of 0.1× (Page Up and Page Down move 0.5×); the label beside it shows the result, for
   example "1.5× faster". A program's own speed setting multiplies with this one. Kokoro TTS keeps the
@@ -150,6 +154,20 @@ no grade):
 | Hindi, 4 | Alpha C, Beta C | Omega C, Psi C |
 
 Heart (American English) is the voice Kokoro TTS starts with.
+
+### Voices of your own
+
+A voice you added lies in `C:\Program Files\Kokoro TTS\voices\<id>\`, with its own model `<id>.onnx` and its
+style file `<id>.bin`. You can also put such a folder there by hand. The id says what the voice is, as with
+Kokoro's own: `am_tom` is an American (a) man (m) named Tom, `bf_anna` a British (b) woman (f). The other
+first letters are e Spanish, f French, h Hindi, i Italian and p Brazilian Portuguese.
+
+- Each such voice has a model of its own, about 325 MB on disk and some 400 MB in memory while it speaks.
+  Changing between it and another voice takes about a second the first time.
+- Its English is pronounced by eSpeak NG alone, as Kokoro Voice Trainer trains it, not by the dictionaries
+  Kokoro's own voices use.
+- Updating Kokoro TTS keeps the voices you added; the uninstaller asks whether to delete them.
+- If the files of an added voice are damaged, the default voice speaks instead, and `host.log` says why.
 
 ### Speech text tab
 

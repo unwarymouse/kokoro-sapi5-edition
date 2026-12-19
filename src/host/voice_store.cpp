@@ -1,7 +1,11 @@
 #include "voice_store.h"
 #include <windows.h>
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <cwctype>
+#include <fstream>
+#include <string_view>
 #include "paths.h"
 #include "tokenizer.h"
 #include "utf.h"
@@ -38,6 +42,51 @@ bool VoiceStore::parse(const std::vector<char>& bytes, std::vector<float>& table
     if (bytes.size() != kVoiceFileBytes) return false;
     table.resize(kStyleTableRows * kStyleDim);
     std::memcpy(table.data(), bytes.data(), bytes.size());   // little-endian float32, as Windows has them
+    return true;
+}
+
+bool VoiceStore::read_added(const std::wstring& path, std::vector<float>& table, std::string& error) {
+    constexpr size_t kMaxBytes = kVoiceFileBytes + 65536;   // the table and NumPy's headers
+    const std::string name = "the voice file " + to_utf8(path);
+    std::ifstream in(path, std::ios::binary);
+    if (!in) { error = "cannot open " + name; return false; }
+    std::vector<char> bytes(kMaxBytes + 1);
+    in.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    bytes.resize(static_cast<size_t>(in.gcount()));
+    if (bytes.size() > kMaxBytes) { error = name + " is too large for a Kokoro voice"; return false; }
+    if (bytes.size() != kVoiceFileBytes) {
+        const std::string_view all(bytes.data(), bytes.size());
+        size_t npy = 0;
+        if (all.starts_with(std::string_view("PK\3\4", 4))) {   // .npz: a zip whose first entry is the array
+            const auto u16 = [&](size_t at) { return static_cast<size_t>(static_cast<unsigned char>(all[at]) | static_cast<unsigned char>(all[at + 1]) << 8); };
+            if (all.size() < 30) { error = name + " is cut short"; return false; }
+            if (u16(8) != 0) { error = name + " is a compressed NumPy file; save it with numpy.savez"; return false; }
+            npy = 30 + u16(26) + u16(28);
+        }
+        // "\x93NUMPY", version 1.0, the header's length (2 bytes), the header
+        if (npy + 10 > all.size() || all.substr(npy, 7) != std::string_view("\x93NUMPY\x01", 7)) {
+            error = name + " is no Kokoro voice (" + std::to_string(all.size()) + " bytes)";
+            return false;
+        }
+        const size_t length = static_cast<unsigned char>(all[npy + 8]) | static_cast<size_t>(static_cast<unsigned char>(all[npy + 9])) << 8;
+        const size_t data = npy + 10 + length;
+        const std::string_view header = data <= all.size() ? all.substr(npy + 10, length) : std::string_view();
+        const auto has = [&](std::string_view what) { return header.find(what) != std::string_view::npos; };
+        if (!has("'<f4'") || !has("'fortran_order': False") || !(has("(510, 1, 256)") || has("(510, 256)")) ||
+            all.size() - data < kVoiceFileBytes) {
+            error = name + " does not hold 510 rows of 256 float32 numbers";
+            return false;
+        }
+        bytes = std::vector<char>(bytes.begin() + static_cast<std::ptrdiff_t>(data),
+                                  bytes.begin() + static_cast<std::ptrdiff_t>(data + kVoiceFileBytes));
+    }
+    std::vector<float> parsed;
+    parse(bytes, parsed);
+    if (!std::all_of(parsed.begin(), parsed.end(), [](float f) { return std::isfinite(f); })) {
+        error = name + " holds values that are no numbers";
+        return false;
+    }
+    table = std::move(parsed);
     return true;
 }
 

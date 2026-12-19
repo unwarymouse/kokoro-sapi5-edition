@@ -79,11 +79,12 @@ bool G2P::phonemes(const VoiceInfo& voice, std::string_view text, std::vector<st
     std::string one;
     if (voice.english()) {
         const bool british = voice.espeak == "en-gb";
-        if (lexicon_ready(british)) {
+        // An added voice was trained on eSpeak NG's phonemes, not the lexicons'.
+        if (!voice.added() && lexicon_ready(british)) {
             chunks = english_.phonemize_chunks(text, british, espeak_word_fallback);
             return true;
         }
-        if (!espeak_english_g2p(text, british, one, error)) return false;
+        if (!espeak_english_g2p(text, british, one, error, voice.added())) return false;
     } else if (!espeak_g2p(text, voice.espeak, one, error)) {
         return false;
     }

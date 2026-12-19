@@ -198,12 +198,12 @@ std::string espeak_word_fallback(std::string_view word, bool british) {
     return ph::to_utf8(ph::misaki_fallback_output(std::move(raw), british));
 }
 
-bool espeak_english_g2p(std::string_view text, bool british, std::string& phonemes, std::string& error) {
+bool espeak_english_g2p(std::string_view text, bool british, std::string& phonemes, std::string& error, bool remove_flags) {
     State& s = state();
     std::u32string raw;
     {
         std::lock_guard lock(s.mutex);
-        if (!phonemize_locked(s, ph::to_u32(text), british ? "en-gb" : "en-us", false, raw, error)) return false;
+        if (!phonemize_locked(s, ph::to_u32(text), british ? "en-gb" : "en-us", remove_flags, raw, error)) return false;
     }
     phonemes = ph::to_utf8(ph::misaki_fallback_output(std::move(raw), british));
     return true;

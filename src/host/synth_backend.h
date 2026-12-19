@@ -12,6 +12,8 @@ namespace kokoro_sapi::host {
 struct BackendPaths {
     std::wstring model_dir;     // <install>\model: kokoro model, voices\<id>.bin, voices.json (voice_catalogue.h)
     std::wstring espeak_data;   // espeak-ng-data
+    std::wstring first_voice;   // the voice likely to speak first (the user's): when it is an added one, its own model is
+                                // loaded instead of Kokoro's, which then loads when a voice needs it
 };
 
 // What turns one piece of text into 24 kHz 16-bit mono audio for the host's single synthesis thread (server.h). One
@@ -55,8 +57,17 @@ std::unique_ptr<ISynthBackend> make_stub_backend();
 // beside the exe; <model_dir>\lexicon\*.json for English (without them English falls back to eSpeak NG alone, which
 // the name says). English runs the model once per chunk of the G2P (at most 510 phonemes, cut at punctuation as the
 // reference does); any text still longer than 510 tokens runs as several inferences, cut at punctuation or a space.
+// A voice the user added (voice_catalogue.h) speaks with its own model, loaded when it is first asked for, and with eSpeak
+// NG's phonemes alone, which it was trained on. At most one such model is kept, beside Kokoro's own; of the two, one that
+// has not spoken for a minute is freed at the next request. An added voice whose files cannot be used is spoken by the
+// catalogue's default voice (logged): a screen reader must not fall silent over it. Voices added or removed while the
+// host runs are seen at the next request.
 // Each request is logged on one line (see tools/analyze_host_log.py):
 //   "synth <voice>: <n> chars, <n> tokens, <n> runs, audio <ms> ms, synth <ms> ms, g2p <ms> ms, first audio <ms> ms, rtf <x>"
 std::unique_ptr<ISynthBackend> make_kokoro_backend();
+
+// Whether the added voice in `folder` (<id>.onnx and <id>.bin, the folder named by the id) can speak: its files load and
+// the model gives sound for a short word. False: a one-line `error`.
+bool check_added_voice(const std::wstring& folder, const SynthTuning& tuning, std::string& error);
 
 } // namespace kokoro_sapi::host

@@ -92,6 +92,11 @@ Source: "{#StageDir}\LICENSES\*"; Excludes: "*.old"; DestDir: "{app}\LICENSES"; 
 ; The normalization bias dictionaries (spec 3.4a); the uninstaller removes them, and the folder with {app}.
 Source: "{#StageDir}\bias\*.json"; DestDir: "{app}\bias"; Flags: ignoreversion
 
+[Dirs]
+; The voices the user adds (Add voice in the Settings window): never Setup's files, so an update leaves them alone and
+; the uninstaller asks (AskAboutAddedVoices).
+Name: "{app}\voices"
+
 [Registry]
 Root: HKLM64; Subkey: "{#TokenKey}"; Flags: uninsdeletekey
 Root: HKLM64; Subkey: "{#TokenKey}"; ValueType: string; ValueName: ""; ValueData: "Kokoro TTS"
@@ -192,8 +197,34 @@ begin
   end;
 end;
 
+{ The voices the user added are the user's: deleted only on a Yes; a silent uninstall keeps them. }
+procedure AskAboutAddedVoices();
+var
+  Dir: String;
+  Found: TFindRec;
+  Any: Boolean;
+begin
+  Dir := ExpandConstant('{app}\voices');
+  Any := False;
+  if FindFirst(Dir + '\*', Found) then
+  try
+    repeat
+      if (Found.Name <> '.') and (Found.Name <> '..') then
+        Any := True;
+    until not FindNext(Found);
+  finally
+    FindClose(Found);
+  end;
+  if Any and (SuppressibleMsgBox('Delete the voices you added to Kokoro TTS as well?' + #13#10 + #13#10 + Dir, mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES) then begin
+    DelTree(Dir, True, True, True);
+    RemoveDir(ExpandConstant('{app}'));
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
     CloseSettingsWindow();
+  if CurUninstallStep = usPostUninstall then   { the hosts are stopped by now }
+    AskAboutAddedVoices();
 end;

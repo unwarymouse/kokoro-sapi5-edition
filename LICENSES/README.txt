@@ -17,6 +17,7 @@ onnxruntime-ThirdPartyNotices.txt  the components built into onnxruntime.dll
 misaki-LICENSE-Apache-2.0.txt    misaki's lexicons and rules (Apache-2.0); the same licence text covers the
                                  Kokoro-82M model and voices
 nlohmann-json-LICENSE.txt        nlohmann/json (MIT)
+miniz-LICENSE.txt                miniz (MIT)
 
 Bundled components, exactly
 ---------------------------
@@ -116,6 +117,9 @@ the DLL's SHA-256 is 348c3d29d6995eee37e3451825eaddb7ea7400be3afda6ca2286b12bc77
 
 nlohmann/json 3.11.2 (https://github.com/nlohmann/json), MIT (nlohmann-json-LICENSE.txt): a single header,
 compiled into the programs.
+
+miniz 3.0.2 (https://github.com/richgel999/miniz), MIT (miniz-LICENSE.txt): compiled into
+KokoroVoiceSettings.exe, which reads the zips of added voices with it.
 
 Microsoft Visual C++ runtime 14.52.37029 (bin\vcruntime140.dll, vcruntime140_1.dll, msvcp140.dll,
 msvcp140_1.dll), from Visual Studio's redistributable folder, distributed under Visual Studio's licence terms

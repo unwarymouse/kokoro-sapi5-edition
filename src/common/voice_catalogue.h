@@ -10,6 +10,10 @@
 //                   "gender": "female", "grade": "A" }, ... ] }
 // The engine resolves the user's voice against it, the host accepts the voices it lists, the settings window lists
 // them. Other keys are ignored.
+//
+// Voices the user added (the settings window's Add voice, or a folder put there by hand) stand beside the model folder:
+// <install>\voices\<id>\ with <id>.onnx, a fine-tuned Kokoro model of the voice's own, and <id>.bin, its style table.
+// Their language and gender come from the id ("am_dagothur": a American English, m male), as Kokoro names its voices.
 namespace kokoro_sapi {
 
 struct VoiceInfo {
@@ -19,6 +23,8 @@ struct VoiceInfo {
     std::string espeak;     // the espeak-ng voice for its phonemes: "en-us", "en-gb", "es", "fr-fr", "it", "pt-br", "hi"
     std::string gender;     // "female" or "male"
     std::string grade;      // hexgrad's quality grade ("A", "C+"); empty when ungraded
+    std::wstring folder;    // a voice the user added: the folder with its <id>.onnx and <id>.bin; empty for Kokoro's own
+    bool added() const { return !folder.empty(); }
     bool english() const { return language.size() >= 2 && (language[0] == 'e' || language[0] == 'E') && (language[1] == 'n' || language[1] == 'N'); }
 };
 
@@ -45,17 +51,29 @@ std::wstring catalogue_path(const std::wstring& model_dir);
 // not a string (absent counts as empty), two voices with one id, or a "default" that is not one of them (an absent
 // "default" means the first voice).
 bool parse_voice_catalogue(std::string_view json, VoiceCatalogue& out, std::string& error);
-// Reads and parses the file (at most 1 MB). A missing file fails with "cannot open <path>".
+// Where the voices the user added are: <install>\voices, beside the model folder; empty for a model folder without a parent.
+std::wstring added_voices_dir(const std::wstring& model_dir);
+// Whether an added voice may have this id: a, b, e, f, h, i or p (the language), f or m, "_" and a name of a-z, 0-9 and
+// "_", 64 characters at most.
+bool valid_added_id(std::wstring_view id);
+// The voice such an id stands for, its folder included ("am_dagothur" -> "Dagothur", en-US, male).
+VoiceInfo added_voice(const std::wstring& id, const std::wstring& folder);
+// Adds the voices in `voices_dir` to `c`, by id: every folder named by a valid id that holds <id>.onnx and <id>.bin. An id
+// the catalogue already has is left out. A missing folder holds none.
+void append_added_voices(const std::wstring& voices_dir, VoiceCatalogue& c);
+
+// Reads and parses the file (at most 1 MB) and appends the added voices of the folder beside the model folder. A missing
+// file fails with "cannot open <path>".
 bool load_voice_catalogue(const std::wstring& path, VoiceCatalogue& out, std::string& error);
 
-// Re-reads the file when its last-write time changes (one GetFileAttributesEx per call), as LexiconCache does; one per
-// engine instance, not thread-safe. A file that cannot be read keeps the catalogue in use (empty before the first good
+// Re-reads the file when its last-write time or the added voices' folders change (one GetFileAttributesEx per call, and
+// three per added voice), as LexiconCache does; one per engine instance, not thread-safe. A file that cannot be read keeps the catalogue in use (empty before the first good
 // read) and sets `problem` once per change of state, for the caller to log.
 class VoiceCatalogueCache {
 public:
     const VoiceCatalogue& current(const std::wstring& path, std::string& problem);
 private:
-    std::wstring path_; VoiceCatalogue catalogue_; unsigned long long last_write_ = 0; bool seen_ = false;
+    std::wstring path_; VoiceCatalogue catalogue_; unsigned long long last_write_ = 0, added_ = 0; bool seen_ = false;
     bool unopened_ = false;   // the file was there and could not be opened: tried again at each call
 };
 

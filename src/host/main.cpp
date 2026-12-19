@@ -43,11 +43,12 @@ const wchar_t kUsage[] =
     L"  KokoroSapiHost.exe --model-dir <dir> --espeak-data <dir> [--idle-seconds N] [--pipe <name>]\n"
     L"                    [--threads N]   (1..64 synthesis threads; default: the Threads setting, else automatic)\n"
     L"                    [--backend kokoro|stub]   (stub: silence, for tests; default kokoro)\n"
+    L"  KokoroSapiHost.exe --check-voice <folder>   (0: the added voice in it can speak; else the reason on stderr)\n"
     L"  KokoroSapiHost.exe --shutdown [--pipe <name>]   (default: this user's host in this session)\n"
     L"  KokoroSapiHost.exe --shutdown-all\n";
 
 struct Args {
-    std::wstring model_dir, espeak_data, pipe;
+    std::wstring model_dir, espeak_data, pipe, check_voice;
     int idle_seconds = 600;
     int threads = 0;   // --threads N, 1..kMaxSynthThreads; 0 = not given
     bool stub = false; // --backend stub: phase 1's silence (synth_backend.h), for the fast deterministic tests
@@ -64,6 +65,7 @@ bool parse_args(int argc, wchar_t** argv, Args& a) {
         if (option == L"--model-dir") a.model_dir = value;
         else if (option == L"--espeak-data") a.espeak_data = value;
         else if (option == L"--pipe") a.pipe = value;
+        else if (option == L"--check-voice") a.check_voice = value;
         else if (option == L"--backend") {
             if (value != L"stub" && value != L"kokoro") return false;
             a.stub = value == L"stub";
@@ -267,6 +269,16 @@ void warn_of_damaged_file(const std::wstring& path) {
         global_log().log("the warning could not be shown (error %lu)", GetLastError());
 }
 
+// --check-voice: the settings window asks before it adds a voice. The reason goes to stderr as UTF-8 (it may name a path).
+int check_voice(const std::wstring& folder) {
+    const SynthThreads threads = choose_synth_threads(0, load_user_settings().threads, performance_core_count(), logical_processor_count());
+    std::string error;
+    if (host::check_added_voice(folder, synth_tuning(threads.count), error)) return kExitOk;
+    DWORD written = 0;
+    WriteFile(GetStdHandle(STD_ERROR_HANDLE), error.data(), static_cast<DWORD>(error.size()), &written, nullptr);
+    return kExitLoadFailed;
+}
+
 int serve(const Args& a) {
     Logger& log = global_log();
     log.open(join_path(log_dir(), L"host.log"));
@@ -309,11 +321,13 @@ int serve(const Args& a) {
             cores, logical);
     const SynthTuning tuning = synth_tuning(threads.count);
     log.log("%s", describe_session(tuning, priority, raise_error).c_str());
+    // The user's voice, so that an added one's model is the first (a test's private host does not read the user's settings).
+    const std::wstring first_voice = a.pipe.empty() ? load_user_settings().active_voice : std::wstring();
     std::atomic<bool> load_ok{false}, run_finished{false};
     std::thread loader([&] {
         const ULONGLONG t0 = GetTickCount64();
         std::string load_error;
-        const bool ok = synth->load(host::BackendPaths{a.model_dir, a.espeak_data}, tuning, load_error);
+        const bool ok = synth->load(host::BackendPaths{a.model_dir, a.espeak_data, first_voice}, tuning, load_error);
         if (ok) log.log("backend loaded in %llu ms: %s, from %ls", GetTickCount64() - t0, synth->name(), a.model_dir.c_str());
         else log.log("the %s backend failed to load: %s", synth->name(), load_error.c_str());
         load_ok = ok;
@@ -352,6 +366,7 @@ int wmain(int argc, wchar_t** argv) {
         shutdown_one(pipe);
         return kExitOk;
     }
+    if (!a.check_voice.empty()) return check_voice(a.check_voice);
     if (a.model_dir.empty() || a.espeak_data.empty()) return usage();
     return serve(a);
 }

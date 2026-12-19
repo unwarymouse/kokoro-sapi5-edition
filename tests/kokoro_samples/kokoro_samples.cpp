@@ -2,7 +2,8 @@
 // the engine asks for speech: the text cut into sentences (text_split.h), every sentence a SYNTH, 200 ms of silence
 // between them (the Sentence pause setting's default). Prints, per file: the seconds of audio, the seconds from the
 // first SYNTH to the last DONE, their ratio (the real-time factor) and the time to the first AUDIO frame. Usage:
-//   kokoro_samples --host <KokoroSapiHost.exe> --model-dir <dir> --espeak-data <dir> --out <dir>
+//   kokoro_samples --host <KokoroSapiHost.exe> --model-dir <dir> --espeak-data <dir> --out <dir> [--voice <id>]
+// --voice: the first text alone, with that voice (one added to the voices folder beside --model-dir, say).
 #include <windows.h>
 #include <cstdio>
 #include <fstream>
@@ -143,7 +144,10 @@ int wmain(int argc, wchar_t** argv) {
     std::printf("first request after the load (\"Hello there.\"): first audio %.0f ms, done %.0f ms\n\n", cold.first_ms, cold.total_ms);
     std::printf("%-18s %-11s %6s %9s %9s %6s %11s\n", "file", "voice", "pieces", "audio s", "synth s", "RTF", "1st audio");
     int failures = cold.ok ? 0 : 1;
-    for (const Sample& s : kSamples) {
+    const std::string only = to_utf8(arg(argc, argv, L"--voice"));
+    const std::vector<Sample> samples = only.empty() ? std::vector<Sample>(std::begin(kSamples), std::end(kSamples))
+                                                     : std::vector<Sample>{{only.c_str(), only.c_str(), kSamples[0].text}};
+    for (const Sample& s : samples) {
         const Result r = speak(c, s.voice, s.text);
         const double audio_s = static_cast<double>(r.pcm.size()) / kOutputSampleRate;
         const std::wstring path = join_path(out, to_utf16(s.file) + L".wav");

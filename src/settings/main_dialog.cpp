@@ -866,11 +866,11 @@ bool pump_until(Done done, DWORD ms) {
     return true;
 }
 
-// The Voice page's button row (spec 3.3b), in the hidden window: the three buttons lie inside the page and their
-// labels fit on one line; Test voice (T) and Refresh (H) have access keys no other control of the page or of the
+// The Voice page's button row (spec 3.3b), in the hidden window: the five buttons lie inside the page and their
+// labels fit on one line; Test voice (T), Add voice (A), Remove voice (R) and Refresh (H) have access keys no other control of the page or of the
 // window around the tabs has; the Volume boost's Reset has none and the speed's Reset keeps E.
 void check_button_rows(HWND dlg, HWND page, SelfTestLog& t) {
-    const int ids[] = {IDC_USE_VOICE, IDC_TEST_VOICE, IDC_REFRESH};
+    const int ids[] = {IDC_USE_VOICE, IDC_TEST_VOICE, IDC_ADD_VOICE, IDC_REMOVE_VOICE, IDC_REFRESH};
     RECT area{};
     GetClientRect(page, &area);
     std::wstring outside, clipped, spare;
@@ -888,17 +888,17 @@ void check_button_rows(HWND dlg, HWND page, SelfTestLog& t) {
         if (room < 0) clipped += (clipped.empty() ? L"" : L", ") + label + L" (" + std::to_wstring(room) + L" px)";
         spare += (spare.empty() ? L"" : L", ") + std::to_wstring(room);
     }
-    t.check(outside.empty() && clipped.empty(), L"the Voice page's button row: all three buttons inside the page, every label on one line (" + spare +
+    t.check(outside.empty() && clipped.empty(), L"the Voice page's button row: all five buttons inside the page, every label on one line (" + spare +
                                                      L" px to spare)" +
                                                      failed_parts({{outside.empty(), (L"outside: " + outside).c_str()}, {clipped.empty(), (L"clipped: " + clipped).c_str()}}));
-    const std::pair<int, wchar_t> owners[] = {{IDC_TEST_VOICE, L'T'}, {IDC_REFRESH, L'H'}};
+    const std::pair<int, wchar_t> owners[] = {{IDC_TEST_VOICE, L'T'}, {IDC_ADD_VOICE, L'A'}, {IDC_REMOVE_VOICE, L'R'}, {IDC_REFRESH, L'H'}};
     std::wstring shared;
     for (const auto& [id, key] : owners)
         if (access_key(GetDlgItem(page, id)) != key || controls_with_key(dlg, page, key) != 1) shared += (shared.empty() ? L"Alt+" : L", Alt+") + std::wstring(1, key);
     const bool boost_none = access_key(GetDlgItem(page, IDC_BOOST_RESET)) == 0;
     const bool speed_e = access_key(GetDlgItem(page, IDC_SPEED_RESET)) == L'E';
     t.check(shared.empty() && boost_none && speed_e,
-            L"the buttons' access keys are their own: Alt+T Test voice, Alt+H Refresh; "
+            L"the buttons' access keys are their own: Alt+T Test voice, Alt+A Add voice, Alt+R Remove voice, Alt+H Refresh; "
             L"the Volume boost's Reset has none, the speed's Reset keeps Alt+E" +
                 failed_parts({{shared.empty(), (L"not their own: " + shared).c_str()}, {boost_none, L"boost Reset"}, {speed_e, L"speed Reset"}}));
 }
@@ -1097,9 +1097,9 @@ void check_voice_list(HWND dlg, VoicePage& voice, const DialogContext& ctx, Self
         const ListedVoice& v = rows[static_cast<size_t>(i)];
         const std::wstring first = cell_text(list, i, 0);
         cells = (first == v.info.name || first == v.info.name + L" (active)") && cell_text(list, i, 1) == v.language_label &&
-                cell_text(list, i, 2) == v.gender_label && cell_text(list, i, 3) == (v.info.grade.empty() ? L"\u2014" : to_utf16(v.info.grade));
+                cell_text(list, i, 2) == v.gender_label && cell_text(list, i, 3) == (v.info.added() ? L"Added" : v.info.grade.empty() ? L"\u2014" : to_utf16(v.info.grade));
         dashes += cell_text(list, i, 3) == L"\u2014";
-        ungraded += v.info.grade.empty();
+        ungraded += v.info.grade.empty() && !v.info.added();
     }
     std::wstring titles;
     for (int c = 0; c < Header_GetItemCount(header); ++c) {
@@ -1129,6 +1129,16 @@ void check_voice_list(HWND dlg, VoicePage& voice, const DialogContext& ctx, Self
                 std::to_wstring(runs.size()) + L" languages each in one run (sorted by Language, its arrow up), " + std::to_wstring(dashes) +
                 L" ungraded voices shown with an em dash" +
                 failed_parts({{cells, L"cells"}, {titles == L"Voice, Language, Gender, Quality", L"columns"}, {grouped, L"grouped"}, {dashes == ungraded, L"dashes"}}));
+
+    // Remove voice is there for a voice the user added, and for no other.
+    const int was = ListView_GetNextItem(list, -1, LVNI_SELECTED);
+    bool removable = true;
+    for (int i = 0; i < count; ++i) {
+        ListView_SetItemState(list, i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+        removable = removable && (IsWindowEnabled(GetDlgItem(page, IDC_REMOVE_VOICE)) != FALSE) == rows[static_cast<size_t>(i)].info.added();
+    }
+    ListView_SetItemState(list, was, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+    t.check(removable && IsWindowEnabled(GetDlgItem(page, IDC_ADD_VOICE)), L"Add voice is enabled, Remove voice only on a voice the user added");
 
     const auto click_column = [page, list](int column) {
         NMLISTVIEW click{};
@@ -1875,7 +1885,7 @@ int run_selftest(HINSTANCE instance, const DialogContext& ctx) {
     t.check(window_text(voice_page) == L"Voice" && window_text(text_page) == L"Speech text", L"the pages are named for screen readers: Voice, Speech text");
 
     const std::vector<HWND> voice_order = enabled_controls(dlg, voice_page, {
-        IDC_TABS, IDC_VOICE_LIST, IDC_USE_VOICE, IDC_TEST_VOICE, IDC_REFRESH,
+        IDC_TABS, IDC_VOICE_LIST, IDC_USE_VOICE, IDC_TEST_VOICE, IDC_ADD_VOICE, IDC_REMOVE_VOICE, IDC_REFRESH,
         IDC_SPEED, IDC_SPEED_RESET, IDC_BOOST, IDC_BOOST_RESET, IDC_PAUSE, IDC_QUICK_START,
         IDC_TEST_TEXT, IDC_SPEAK, IDC_STOP, IDC_DEFAULT_VOICE, IDOK, IDCANCEL, IDC_APPLY});
     const std::vector<HWND> voice_cycle = tab_cycle(dlg);

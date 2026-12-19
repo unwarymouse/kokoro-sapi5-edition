@@ -1,7 +1,8 @@
 // The Voice tab of the settings window (spec 3.3, 3.3b): the voices of the catalogue (sortable by each column, by
-// language at first), the active one named above the list; speed, volume boost, sentence pause; Test voice, Refresh.
+// language at first), the active one named above the list; speed, volume boost, sentence pause; Test voice, Add voice, Remove voice, Refresh.
 #include "voice_page.h"
 #include <commctrl.h>
+#include <commdlg.h>
 #include <windowsx.h>
 #include <algorithm>
 #include <cwchar>
@@ -20,6 +21,7 @@ namespace kokoro_sapi::settings {
 namespace {
 constexpr int kMaxPauseMs = 5000;
 constexpr UINT kTestDone = WM_APP + 3;   // posted by Test voice's thread as its last act (wParam: the test's generation)
+constexpr UINT kJobDone = WM_APP + 4;    // posted by Add voice's or Remove voice's thread as its last act
 constexpr wchar_t kNoVoices[] = L"No voices found: the voice catalogue (model\\voices.json) is missing or damaged. Please reinstall Kokoro TTS.";
 constexpr wchar_t kVoiceMissing[] = L"The selected voice is not in the catalogue; pick one and press Use selected voice.";
 
@@ -91,7 +93,8 @@ INT_PTR CALLBACK VoicePage::proc(HWND hwnd, UINT message, WPARAM wparam, LPARAM 
                 return TRUE;
             case WM_HSCROLL: page->on_scroll(reinterpret_cast<HWND>(lparam)); return TRUE;
             case kTestDone: page->on_test_done(wparam); return TRUE;
-            case WM_DESTROY: page->tester_.stop(); return FALSE;   // quietly: no status line while the window goes
+            case kJobDone: page->on_job_done(); return TRUE;
+            case WM_DESTROY: page->tester_.stop(); page->job_.stop(); return FALSE;   // quietly: no status line while the window goes
             default: break;
         }
     } catch (...) {   // nothing may unwind into the dialog manager
@@ -184,6 +187,8 @@ INT_PTR VoicePage::on_command(int id, int code) {
     switch (id) {
         case IDC_USE_VOICE: use_selected(); break;
         case IDC_TEST_VOICE: test_selected(); break;
+        case IDC_ADD_VOICE: add_voice(); break;
+        case IDC_REMOVE_VOICE: remove_selected(); break;
         case IDC_REFRESH: refresh(); break;
         case IDC_SPEED_RESET:
             set_trackbar_pos(item(IDC_SPEED), 0);
@@ -334,6 +339,8 @@ void VoicePage::update_buttons() {
     const int selected = selected_index();
     enable_control(item(IDC_USE_VOICE), selected >= 0);
     enable_control(item(IDC_TEST_VOICE), selected >= 0);
+    enable_control(item(IDC_ADD_VOICE), !job_.running());
+    enable_control(item(IDC_REMOVE_VOICE), !job_.running() && selected >= 0 && voices_[static_cast<size_t>(selected)].info.added());
 }
 
 void VoicePage::use_selected() {
@@ -404,6 +411,78 @@ void VoicePage::stop_test() {
     if (!tester_.running()) return;
     tester_.stop();
     events_.status(L"Test stopped.");
+}
+
+// Add voice: the zip is looked at here, where a question can be asked; the rest is the job's (added_voices.h).
+void VoicePage::add_voice() {
+    if (job_.running()) return;
+    const HWND owner = GetAncestor(hwnd_, GA_ROOT);
+    std::wstring path(32768, L'\0');
+    OPENFILENAMEW open{};
+    open.lStructSize = sizeof open;
+    open.hwndOwner = owner;
+    open.lpstrFilter = L"Kokoro voices (*.zip)\0*.zip\0All files\0*.*\0";
+    open.lpstrFile = path.data();
+    open.nMaxFile = static_cast<DWORD>(path.size());
+    open.lpstrTitle = L"Add a voice made with Kokoro Voice Trainer";
+    open.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR;
+    if (!GetOpenFileNameW(&open)) return;
+    path.resize(std::wcslen(path.c_str()));
+    std::wstring error;
+    const std::wstring id = voice_in_zip(path, error);
+    const ListedVoice* same = id.empty() ? nullptr : find(id);
+    if (same && !same->info.added()) error = L"Kokoro TTS already has a voice of its own named " + id + L".";
+    if (!error.empty()) {
+        MessageBoxW(owner, error.c_str(), L"Add voice", MB_OK | MB_ICONWARNING);
+        return;
+    }
+    if (same && MessageBoxW(owner, (L"The voice " + same->info.name + L" is already there. Replace it?").c_str(), L"Add voice",
+                            MB_YESNO | MB_ICONQUESTION) != IDYES)
+        return;
+    if (!job_.add(path, id, join_path(join_path(ctx_->install_dir, L"bin"), L"KokoroSapiHost.exe"), hwnd_, kJobDone)) {
+        events_.status(L"The voice could not be added: the work could not be started.");
+        return;
+    }
+    update_buttons();
+    events_.status(L"Adding " + added_voice(id, {}).name + L"... Windows will ask for permission.");
+}
+
+void VoicePage::remove_selected() {
+    const int selected = selected_index();
+    if (job_.running() || selected < 0) return;
+    const VoiceInfo voice = voices_[static_cast<size_t>(selected)].info;
+    if (!voice.added()) return;
+    if (MessageBoxW(GetAncestor(hwnd_, GA_ROOT), (L"Remove the voice " + voice.name + L"? Its files in\n" + voice.folder + L"\nare deleted.").c_str(),
+                    L"Remove voice", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES)
+        return;
+    if (tester_.running()) stop_test();   // it may be this voice's
+    if (!job_.remove(voice.id, hwnd_, kJobDone)) {
+        events_.status(L"The voice could not be removed: the work could not be started.");
+        return;
+    }
+    update_buttons();
+    events_.status(L"Removing " + voice.name + L"... Windows will ask for permission.");
+}
+
+void VoicePage::on_job_done() {
+    if (!job_.running()) return;
+    const VoiceJob::Result r = job_.finish();
+    const std::wstring name = added_voice(job_.id(), {}).name;
+    const int selected = selected_index();
+    const std::wstring keep = selected >= 0 ? voices_[static_cast<size_t>(selected)].info.id : active_id_;
+    std::vector<std::wstring> problems;
+    reload_catalogue(problems);
+    const bool active_gone = !voices_.empty() && !find(active_id_);
+    if (active_gone) active_id_ = find(ctx_->default_voice) ? ctx_->default_voice : catalogue_.default_voice;   // as the engine does
+    fill_list(r.ok && job_.adding() ? job_.id() : keep);
+    events_.changed();
+    if (!r.ok) {
+        events_.status(!r.error.empty() ? r.error : name + (job_.adding() ? L" was not added." : L" was not removed."));
+    } else if (job_.adding()) {
+        events_.status(name + L" was added. Press Use selected voice, then OK, to speak with it.");
+    } else {
+        events_.status(name + L" was removed." + (active_gone ? L" The active voice is now " + active_name() + L"." : std::wstring()));
+    }
 }
 
 // Refresh (spec 3.3b): the voice catalogue read again, the selection kept on the same voice when it is still there

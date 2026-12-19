@@ -37,6 +37,9 @@ std::string espeak_word_fallback(std::string_view word_utf8, bool british);
 
 // English without its lexicons (g2p.h: a dialect whose lexicon files are missing or broken): a whole English text
 // through eSpeak NG (en-us, or en-gb when british) and EspeakFallback's mapping, as if the text were one unknown word.
-bool espeak_english_g2p(std::string_view text_utf8, bool british, std::string& phonemes, std::string& error);
+// `remove_flags`: eSpeak's "(fr)" language switch flags are cut out, as Kokoro Voice Trainer makes the phonemes that an
+// added voice (voice_catalogue.h) is trained on; misaki's own EspeakFallback keeps them.
+bool espeak_english_g2p(std::string_view text_utf8, bool british, std::string& phonemes, std::string& error,
+                        bool remove_flags = false);
 
 } // namespace kokoro_sapi::host

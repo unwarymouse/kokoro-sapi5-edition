@@ -10,7 +10,7 @@ struct ListedVoice {
     VoiceInfo info;
     std::wstring language_label;   // "English (United States)", or the raw tag when Windows does not know it
     std::wstring gender_label;     // "Female" / "Male"
-    std::wstring quality_label;    // the grade ("A", "C+"), or "\u2014" (an em dash) when the voice has none
+    std::wstring quality_label;    // the grade ("A", "C+"), "Added" for a voice the user added, "\u2014" (an em dash) for another without one
 };
 
 // Every voice of the catalogue, sorted by language label, then name.

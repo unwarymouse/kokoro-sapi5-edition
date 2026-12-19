@@ -3,6 +3,7 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "added_voices.h"
 #include "settings.h"
 #include "voice_test.h"
 #include "voices_model.h"
@@ -12,7 +13,7 @@ namespace kokoro_sapi::settings {
 struct DialogContext;
 
 // The Voice tab (spec 3.3 items 1-4, the volume boost and 3.3b's buttons): the voices of the catalogue
-// (<model>\voices.json), speed, volume boost and sentence pause, and Test voice and Refresh. A child dialog
+// (<model>\voices.json), speed, volume boost and sentence pause, and Test voice, Add voice, Remove voice and Refresh. A child dialog
 // (IDD_PAGE_VOICE) of the main dialog; it stores the user's settings at ctx.settings_key when apply() runs.
 class VoicePage {
 public:
@@ -57,6 +58,9 @@ private:
     void update_buttons();
     void use_selected();
     void test_selected();
+    void add_voice();
+    void remove_selected();
+    void on_job_done();
     void refresh();
     void on_test_done(WPARAM generation);
     int selected_index() const;
@@ -72,6 +76,7 @@ private:
     UserSettings saved_;                    // as stored, ActiveVoice resolved to the voice it stands for
     std::wstring active_id_;                // the voice the settings will name
     VoiceTester tester_;                    // Test voice
+    VoiceJob job_;                          // Add voice or Remove voice
     std::wstring testing_name_;             // the display name of the voice the test speaks with
     size_t last_test_samples_ = 0;
     VoiceColumn sort_column_ = VoiceColumn::language;   // the list's order
