@@ -642,6 +642,12 @@ def stale_stage_problem() -> str | None:
             return f"{rel} is missing"
         if source.is_file() and sha256(source) != sha256(STAGE / rel):
             return f"{rel} is not the current {source.relative_to(ROOT).as_posix()}"
+    # version.h is written before anything compiles, and the check above reads the x64 one only: the binaries themselves
+    # (the host has no version resource, its log line holds the version) tell one that a failed build left behind.
+    for rel in ("bin/x64/KokoroSapi.dll", "bin/x86/KokoroSapi.dll", "bin/KokoroVoiceSettings.exe", "bin/KokoroSapiHost.exe"):
+        encoding = "ascii" if rel == "bin/KokoroSapiHost.exe" else "utf-16-le"
+        if f"{VERSION}\0".encode(encoding) not in (STAGE / rel).read_bytes():
+            return f"{rel} was not built as version {VERSION}: run `python build.py build` first"
     pins = {p["path"]: p["sha256"] for p in kokoro_pins()}
     files = {MODEL_FILE: MODEL_FILE} | {f"voices/{v['id']}.bin": f"voices/{v['id']}.bin" for v in catalogue_voices()} | \
             {f"lexicon/{f}": f"misaki/{f}" for f in LEXICON_FILES}
