@@ -130,6 +130,7 @@ bool blocks_number(wchar_t c) { return is_alnum(c) || c == L':' || c == L'/'; }
 // '#' and the currency signs dollar, pound (U+00A3), euro (U+20AC) and yen (U+00A5): "$5" and "#1" are an amount and a
 // number sign the voice reads itself.
 constexpr wchar_t kAmountSigns[] = L"$#\u00A3\u20AC\u00A5";
+constexpr wchar_t kCentCurrencies[] = L"$\u00A3\u20AC";   // the currencies whose decimals the English G2P reads as cents or pence
 // What may not stand right before a number either: one of those.
 bool blocks_number_after(wchar_t c) { return blocks_number(c) || is_one_of(c, kAmountSigns); }
 
@@ -406,7 +407,8 @@ std::wstring replace_patterns(std::wstring_view text, const PatternSet& set, To 
             const size_t len = p.upper.size();
             if (len > n - i || up.compare(i, len, p.upper) != 0) continue;
             // A combining mark after it belongs to its last letter ("cafe" and U+0301 are one word): no whole word ends there.
-            if (p.whole_word && ((i > 0 && is_alnum(text[i - 1])) ||
+            // Nor does one start after the marks of a letter: "kar" in the Hindi "shikar" follows a vowel sign.
+            if (p.whole_word && (inside_word(text, i) ||
                                  (i + len < n && (is_alnum(text[i + len]) || is_combining_mark(text[i + len]))))) continue;
             hit = &p;
             break;
@@ -617,6 +619,11 @@ size_t end_of_word_with_digit(std::wstring_view t, size_t i) {
 
 bool is_letter_or_digit(wchar_t c) { return is_alnum(c); }
 
+bool inside_word(std::wstring_view text, size_t i) {
+    while (i > 0 && is_combining_mark(text[i - 1])) --i;
+    return i > 0 && is_alnum(text[i - 1]);
+}
+
 const std::vector<std::wstring>& default_censor_words() {
     static const std::vector<std::wstring> words(std::begin(kDefaultCensorWords), std::end(kDefaultCensorWords));
     return words;
@@ -704,6 +711,27 @@ std::wstring rewrite_numbers(std::wstring_view text, NumberStyle style) {
             }
         }
         i = end;
+        if (style != NumberStyle::g2p || chain.size() != 1 || !readable) continue;
+        const bool ends = end == text.size() || !is_alnum(text[end]);
+        // One decimal of an amount is tens of cents, which the G2P reads as cents: "$1.5", "$.5".
+        const size_t amount = leading_point ? begin - 1 : begin;
+        const std::wstring& decimals = leading_point ? chain[0].integer : chain[0].fraction;
+        if (ends && decimals.size() == 1 && (!leading_point || chain[0].fraction.empty()) && amount > 0 &&
+            is_one_of(text[amount - 1], kCentCurrencies)) {
+            out.append(text.substr(copied, end - copied));
+            out += L'0';
+            copied = end;
+        }
+        // Feet and inches: the G2P drops an apostrophe between two digits ("5'10" is 510 to it).
+        if (chain[0].integer.size() <= 2 && chain[0].fraction.empty() && end + 1 < text.size() &&
+            (text[end] == L'\'' || text[end] == 0x2019) && is_ascii_digit(text[end + 1])) {
+            const NumberGroup inches = read_group(text, end + 1);
+            if (inches.integer.size() <= 2 && inches.readable && (inches.end == text.size() || !blocks_number(text[inches.end]))) {
+                out.append(text.substr(copied, end - copied));
+                out += L' ';
+                copied = i = end + 1;
+            }
+        }
     }
     out.append(text.substr(copied));
     return out;

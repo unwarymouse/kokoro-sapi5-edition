@@ -639,3 +639,40 @@ TEST_CASE("bias terms: a term that starts with a full stop does not match after 
     CHECK(apply_bias_terms(L"\u00A3.50 \u20AC.45 \u00A5.50 #.50", d) == L"\u00A3.50 \u20AC.45 \u00A5.50 #.50");
     CHECK(apply_bias_terms(L"a .50 cal and a .45, ($.45)", d) == L"a fifty cal and a forty five, ($.45)");
 }
+
+TEST_CASE("no bias term starts after a mark on a letter") {
+    BiasDictionary d;
+    REQUIRE(parse_bias(R"({"name":"x","title":"X","version":1,"terms":[{"from":"hd","to":"H D"}],"units":{},"patterns":[]})", d, nullptr));
+    CHECK(apply_bias_terms(L"Mu\u0308hd hd", d) == L"Mu\u0308hd H D");
+}
+
+TEST_CASE("BiasCache: a file another program holds is tried again though it does not change") {
+    wchar_t temp[MAX_PATH];
+    GetTempPathW(MAX_PATH, temp);
+    const std::wstring root = std::wstring(temp) + L"kokoro_bias_held_" + std::to_wstring(GetCurrentProcessId()), dir = root + L"\\bias";
+    CreateDirectoryW(root.c_str(), nullptr);
+    CreateDirectoryW(dir.c_str(), nullptr);
+    const std::wstring path = dir + L"\\common.json";
+    const char text[] = R"({"name":"common","title":"Common","version":1,"terms":[{"from":"hd","to":"H D"}],"units":{},"patterns":[]})";
+    const HANDLE held = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    REQUIRE(held != INVALID_HANDLE_VALUE);
+    DWORD written = 0;
+    WriteFile(held, text, sizeof text - 1, &written, nullptr);
+    const FILETIME time{0x10000000, 0x01D90000};   // closing the file does not change it
+    SetFileTime(held, nullptr, nullptr, &time);
+    BiasCache cache;
+    std::string problem;
+    CHECK(cache.current(root, L"common", problem) == nullptr);
+    CHECK_FALSE(problem.empty());
+    CHECK(cache.current(root, L"common", problem) == nullptr);
+    CHECK(problem.empty());   // said once
+    CloseHandle(held);
+    const BiasDictionary* d = cache.current(root, L"common", problem);
+    REQUIRE(d != nullptr);
+    CHECK(d->terms.size() == 1);
+    CHECK(problem.empty());
+    CHECK(cache.current(root, L"common", problem) == d);
+    DeleteFileW(path.c_str());
+    RemoveDirectoryW(dir.c_str());
+    RemoveDirectoryW(root.c_str());
+}

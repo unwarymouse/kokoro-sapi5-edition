@@ -79,7 +79,7 @@ bool parse_bias(std::string_view json_utf8, BiasDictionary& out, std::string* er
 bool load_bias_file(const std::wstring& path, BiasDictionary& out, std::string* error);
 
 // Terms, one left-to-right pass: at each position the first term (longest `from` first) whose `from` matches there
-// as a whole word, i.e. neither neighbour in the original text a letter or digit (the test of apply_replacements), is
+// as a whole word, i.e. neither neighbour in the original text a letter or digit, or a mark on one (the test of apply_replacements), is
 // replaced by its `to`, and the pass goes on after the matched text (each source span once; the output is not searched
 // again). An exact_case term compares ordinally, the others on CharUpperBuffW copies. A `from` that ends in a full stop
 // with nothing but whitespace and closing quotes or brackets after it in the text ends the sentence too: the full stop
@@ -145,14 +145,14 @@ BiasDictionary merge_bias(const BiasDictionary& base, const BiasDictionary& fiel
 // merged under the field's own (merge_bias). Each bias's dictionary is kept and made again when one of its files
 // changes (their last-write times, one GetFileAttributesEx each per call), or the install folder does. A missing file
 // adds nothing; a file that is there but cannot be read or parsed keeps the dictionary it last gave, if any (a save in
-// progress, a sharing violation); with nothing from either file the result is nullptr. `problem` says what went wrong,
+// progress), and one that another program holds is tried again at each call; with nothing from either file the result is nullptr. `problem` says what went wrong,
 // once for each state a file is found in, for the caller's log (empty otherwise).
 class BiasCache {
 public:
     const BiasDictionary* current(const std::wstring& install_dir, std::wstring_view name, std::string& problem);
 private:
-    struct Made { unsigned long long common = 0, field = 0; bool usable = false; BiasDictionary dictionary; };   // with the files' times then
-    bool read(const std::wstring& path, unsigned long long last_write, BiasDictionary& out, std::string& problem);
+    struct Made { unsigned long long common = 0, field = 0; bool usable = false, unopened = false; BiasDictionary dictionary; };   // with the files' times then; unopened: one of them could not be read
+    bool read(const std::wstring& path, unsigned long long last_write, BiasDictionary& out, std::string& problem, bool& unopened);
     std::wstring install_dir_;
     std::map<std::wstring, Made> made_;                        // by bias name
     std::map<std::wstring, BiasDictionary> good_;              // by file: the dictionary it last gave

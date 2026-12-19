@@ -908,3 +908,23 @@ TEST_CASE("symbol repeats: a + run after an operand the piece before ended in is
     apply_text_rules(L"C", rules, true, &run);
     CHECK_FALSE(run.operand);                                          // the rule off carries nothing
 }
+
+TEST_CASE("no whole word starts after a mark on a letter") {
+    // Hindi: a vowel sign is a mark, no letter ("shikar" holds "kar"); Latin: the letter and its accent, decomposed.
+    CHECK(apply_replacements(L"\u0936\u093F\u0915\u0930 \u0915\u0930", {{L"\u0915\u0930", L"x", true}}) == L"\u0936\u093F\u0915\u0930 x");
+    CHECK(apply_replacements(L"nai\u0308ve ve", {{L"ve", L"x", true}}) == L"nai\u0308ve x");
+    CHECK(apply_censor(L"Zoe\u0308fag fag", {L"fag"}, L"bleep") == L"Zoe\u0308fag bleep");
+    // A mark on a symbol is no word: U+2764 U+FE0F, the red heart.
+    CHECK(apply_replacements(L"\u2764\uFE0Fve", {{L"ve", L"x", true}}) == L"\u2764\uFE0Fx");
+    CHECK(apply_replacements(L"nai\u0308ve", {{L"ve", L"x", false}}) == L"nai\u0308x");   // not a whole-word rule
+}
+
+TEST_CASE("number rule for the English G2P: one decimal of an amount, feet and inches") {
+    const auto g2p = [](const wchar_t* t) { return rewrite_numbers(t, NumberStyle::g2p); };
+    CHECK(g2p(L"It costs $1.5 today, not $1,234.5.") == L"It costs $1.50 today, not $1,234.50.");
+    CHECK(g2p(L"\u00A33.5 or \u20AC0.5 or $.5") == L"\u00A33.50 or \u20AC0.50 or $.50");
+    CHECK(g2p(L"$1.50 $1 $1.555 1.5 #1.5 $1.5M \u00A51.5") == L"$1.50 $1 $1.555 1.5 #1.5 $1.5M \u00A51.5");
+    CHECK(g2p(L"He is 5'10\" tall, she 5\u20196\u201D; 6'2.") == L"He is 5 10\" tall, she 5 6\u201D; 6 2.");
+    CHECK(g2p(L"the 90's '90s 5' 10 5'10th 5'100") == L"the 90's '90s 5' 10 5'10th 5'100");
+    CHECK(rewrite_numbers(L"5'x $1.5") == L"five'x $1.5");
+}
