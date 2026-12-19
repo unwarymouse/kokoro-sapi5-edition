@@ -160,7 +160,7 @@ std::wstring VoicePage::files_problem() const {
 }
 
 UserSettings VoicePage::read() const {
-    UserSettings s = saved_;   // what the page does not edit (Debug) stays as stored
+    UserSettings s = saved_;   // what the page does not edit (Debug) stays as it was read
     s.active_voice = active_id_;
     s.speed = trackbar_pos(item(IDC_SPEED));
     s.volume_boost = trackbar_pos(item(IDC_BOOST));
@@ -173,8 +173,9 @@ UserSettings VoicePage::read() const {
 }
 
 bool VoicePage::apply(std::wstring& error) {
-    const UserSettings s = read();
+    UserSettings s = read();
     if (s == saved_) return true;
+    s.debug = load_user_settings(ctx_->settings_key.c_str()).debug;   // set by hand, perhaps since the window opened (README)
     if (!save_user_settings(s, ctx_->settings_key.c_str())) {
         error = L"The voice settings could not be saved (HKEY_CURRENT_USER\\" + ctx_->settings_key + L").";
         return false;

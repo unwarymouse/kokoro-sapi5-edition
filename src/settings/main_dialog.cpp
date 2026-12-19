@@ -316,6 +316,7 @@ bool MainDialog::apply(bool with_default_voice) {
 // and keeps an engine's failure to itself, so a voice that cannot start is reported here, before anything is said.
 void MainDialog::speak() {
     voice.stop_test();   // one voice speaks at a time
+    speak_after_check_ = false;   // a sentence still waiting for the voice check gives way to this one, also when this one is refused
     apply(false);
     const std::wstring sentence = window_text(item(IDC_TEST_TEXT));
     if (std::all_of(sentence.begin(), sentence.end(), [](wchar_t c) { return is_text_space(c); })) {   // empty, or only spaces
@@ -1884,6 +1885,8 @@ int run_selftest(HINSTANCE instance, const DialogContext& ctx) {
             L"the active voice is marked: its row says " + active_name + L" (active)");
     t.check(window_text(voice_page) == L"Voice" && window_text(text_page) == L"Speech text", L"the pages are named for screen readers: Voice, Speech text");
 
+    t.check(msaa_name(list, CHILDID_SELF).starts_with(L"Voices"), L"the voices list is named for screen readers by its label: " + msaa_name(list, CHILDID_SELF));
+
     const std::vector<HWND> voice_order = enabled_controls(dlg, voice_page, {
         IDC_TABS, IDC_VOICE_LIST, IDC_USE_VOICE, IDC_TEST_VOICE, IDC_ADD_VOICE, IDC_REMOVE_VOICE, IDC_REFRESH,
         IDC_SPEED, IDC_SPEED_RESET, IDC_BOOST, IDC_BOOST_RESET, IDC_PAUSE, IDC_QUICK_START,
@@ -1934,6 +1937,16 @@ int run_selftest(HINSTANCE instance, const DialogContext& ctx) {
     t.check(!stored.active_voice.empty() && stored.active_voice == d->voice.active_id(), L"Apply stores the active voice");
     t.check(!file_exists(ctx.lexicon_path), L"unchanged speech text rules are not written");
     t.check(!IsWindowEnabled(GetDlgItem(dlg, IDC_APPLY)), L"Apply is disabled again after applying");
+
+    // Debug has no control (README): what the user sets in the registry while the window is open survives an Apply.
+    for (const DWORD debug : {1u, 0u}) {
+        RegSetKeyValueW(HKEY_CURRENT_USER, ctx.settings_key.c_str(), L"Debug", REG_DWORD, &debug, sizeof debug);
+        SendDlgItemMessageW(voice_page, IDC_SPEED, TBM_SETPOS, TRUE, debug ? 5 : 6);
+        click(dlg, IDC_APPLY);
+        const UserSettings kept = load_user_settings(ctx.settings_key.c_str());
+        t.check(kept.debug == (debug != 0) && kept.speed == (debug ? 5 : 6) && !IsWindowEnabled(GetDlgItem(dlg, IDC_APPLY)),
+                L"Debug set to " + std::to_wstring(debug) + L" in the registry while the window is open stays so when Apply stores another setting");
+    }
 
     // Enter on a focused page button: IsDialogMessage sends the button's BN_CLICKED to the main dialog, not to the page.
     SendDlgItemMessageW(voice_page, IDC_SPEED, TBM_SETPOS, TRUE, 4);
