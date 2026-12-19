@@ -6,6 +6,7 @@
 #include <exception>
 #include <mutex>
 #include <new>
+#include <set>
 #include <thread>
 #include "audio_trim.h"
 #include "espeak_g2p.h"
@@ -41,6 +42,9 @@ LARGE_INTEGER now_ticks() {
 }
 
 constexpr ULONGLONG kKeepUnusedMs = 60000;   // a second model that has not spoken for this long is freed
+// An added voice that failed is tried again after this long, and after twice as long each further time: what stopped it
+// may pass without its files changing (short memory, another program holding a file).
+constexpr ULONGLONG kRetryMs = 5000, kMaxRetryMs = 15 * 60000;
 
 // An added voice's model and style table.
 struct AddedVoice {
@@ -123,7 +127,7 @@ public:
     }
 
     bool has_voice(const std::string& voice_id) const override {
-        return !voice_id.empty() && catalogue().find(to_utf16(voice_id)) != nullptr;
+        return !voice_id.empty() && find_voice(catalogue(), voice_id) != nullptr;
     }
 
     void cancel() override {
@@ -163,6 +167,15 @@ private:
         return c;
     }
 
+    // The voice of a request. An added voice that was there and is gone (removed while a program reads a document with it,
+    // or between the two moves of a replacement) is the default voice: the program asks for it until its text ends.
+    const VoiceInfo* find_voice(const VoiceCatalogue& voices, const std::string& voice_id) const {
+        const VoiceInfo* voice = voices.find(to_utf16(voice_id));
+        if (voice && voice->added()) seen_added_.insert(voice_id);
+        if (!voice && seen_added_.contains(voice_id)) voice = voices.find(voices.default_voice);
+        return voice;
+    }
+
     // Puts a loaded model in its place, where cancel() reaches it; a cancel that came while it loaded applies to it.
     template <typename T>
     void install(std::unique_ptr<T>& place, std::unique_ptr<T> fresh, KokoroModel* model) {
@@ -184,20 +197,34 @@ private:
         return true;
     }
 
-    // The added voice's model and table, loaded when they are not yet (in place of another added voice's). False, logged
-    // once, when its files cannot be used: not tried again until they change.
+    void added_failed(const std::wstring& id, unsigned long long stamp, const std::string& error) {
+        const bool again = failed_id_ == id && failed_stamp_ == stamp;
+        retry_ms_ = again ? std::min(retry_ms_ * 2, kMaxRetryMs) : kRetryMs;
+        failed_id_ = id;
+        failed_stamp_ = stamp;
+        failed_at_ = GetTickCount64();
+        global_log().log("the added voice %ls cannot speak, the default voice does instead: %s", id.c_str(), error.c_str());
+    }
+
+    // The added voice's model and table, loaded when they are not yet (in place of another added voice's). False, logged,
+    // when its files cannot be used: not tried again until they change or some time has passed.
     bool use_added(const VoiceInfo& v) {
         added_used_ = GetTickCount64();
         const unsigned long long stamp = files_stamp(v);
         if (added_ && added_->id == v.id && added_->stamp == stamp) return true;
-        if (failed_id_ == v.id && failed_stamp_ == stamp) return false;
+        if (failed_id_ == v.id && failed_stamp_ == stamp && GetTickCount64() - failed_at_ < retry_ms_) return false;
         const LARGE_INTEGER t0 = now_ticks();
         auto fresh = std::make_unique<AddedVoice>();
         std::string error;
-        if (!load_added(v, tuning_, *fresh, error)) {
-            failed_id_ = v.id;
-            failed_stamp_ = stamp;
-            global_log().log("the added voice %ls cannot speak, the default voice does instead: %s", v.id.c_str(), error.c_str());
+        bool loaded = false;
+        try {
+            loaded = load_added(v, tuning_, *fresh, error);
+        } catch (const std::exception& e) {
+            error = e.what();
+        }
+        if (!loaded) {
+            fresh.reset();   // its memory, before the default voice's model may have to load
+            added_failed(v.id, stamp, error);
             return false;
         }
         KokoroModel* raw = fresh->model.get();
@@ -217,12 +244,12 @@ private:
                              const std::function<void(std::vector<int16_t>&&)>& on_audio, std::string& error, uint32_t flags) {
         const auto halted = [&] { return cancelled_.load() || (stop && stop()); };
         const VoiceCatalogue& voices = catalogue();
-        const VoiceInfo* voice = voices.find(to_utf16(voice_id));
+        const VoiceInfo* voice = find_voice(voices, voice_id);
         if (!voice) { error = "unknown voice " + voice_id; return proto::kDoneError; }
         if (voice->added() && !use_added(*voice)) voice = voices.find(voices.default_voice);
         if (!voice->added() && !use_stock(error)) return proto::kDoneError;
         free_unused(voice->added());
-        KokoroModel& model = voice->added() ? *added_->model : *stock_;
+        KokoroModel* model = voice->added() ? added_->model.get() : stock_.get();
         const LARGE_INTEGER t0 = now_ticks();
         std::vector<std::string> chunks;
         if (!g2p_.phonemes(*voice, text, chunks, error)) return proto::kDoneError;
@@ -246,10 +273,28 @@ private:
         for (size_t run = 0; run < pieces.size(); ++run) {
             const std::vector<int64_t>& piece = pieces[run];
             if (halted()) return proto::kDoneCancelled;
-            const float* style = voice->added() ? added_->table.data() + style_row(piece.size()) * kStyleDim
-                                                : voices_.style(voice->id, piece.size(), error);
-            if (!style) return proto::kDoneError;
-            const KokoroModel::Result r = model.run(with_pads(piece), style, pace, audio, error);
+            const auto render = [&] {
+                const float* style = voice->added() ? added_->table.data() + style_row(piece.size()) * kStyleDim
+                                                    : voices_.style(voice->id, piece.size(), error);
+                return style ? model->run(with_pads(piece), style, pace, audio, error) : KokoroModel::Result::error;
+            };
+            KokoroModel::Result r = render();
+            if (voice->added() && r == KokoroModel::Result::ok &&
+                !std::all_of(audio.begin(), audio.end(), [](float s) { return std::isfinite(s); })) {
+                error = "its model gives no sound (not a number)";
+                r = KokoroModel::Result::error;
+            }
+            // An added voice whose model loads but does not run: the default voice speaks this run and the rest (the
+            // phonemes are of the same alphabet).
+            if (voice->added() && r == KokoroModel::Result::error && !halted()) {
+                added_failed(added_->id, added_->stamp, error);
+                install<AddedVoice>(added_, nullptr, nullptr);
+                error.clear();
+                voice = voices.find(voices.default_voice);
+                if (!use_stock(error)) return proto::kDoneError;
+                model = stock_.get();
+                r = render();
+            }
             if (r == KokoroModel::Result::cancelled || halted()) return proto::kDoneCancelled;
             if (r == KokoroModel::Result::error) return proto::kDoneError;
             // A QuickStart join (protocol.h): the first run's start or the last run's end goes on from or into another
@@ -281,8 +326,10 @@ private:
     std::unique_ptr<KokoroModel> stock_;      // Kokoro's own model, for every voice of voices.json
     std::unique_ptr<AddedVoice> added_;       // the added voice that spoke last
     ULONGLONG stock_used_ = 0, added_used_ = 0;
-    std::wstring failed_id_;                  // the added voice that failed to load last, and its files then
+    std::wstring failed_id_;                  // the added voice that failed last, its files then, and when
     unsigned long long failed_stamp_ = 0;
+    ULONGLONG failed_at_ = 0, retry_ms_ = kRetryMs;
+    mutable std::set<std::string> seen_added_;   // the added voices that requests named while they were there
     VoiceStore voices_;
     G2P g2p_;
     std::atomic<bool> cancelled_{false};

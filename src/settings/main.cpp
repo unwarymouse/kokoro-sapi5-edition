@@ -2,7 +2,7 @@
 // starts it through the engine's DisplayUI (--parent), the Start menu without arguments, build.py with --selftest.
 //   [--parent <hwnd>] [--install-dir <dir>] [--model-dir <dir>] [--settings-key <HKCU subkey>] [--lexicon <path>]
 //   [--theme light|dark|auto] [--selftest] [--screenshot <dir>] [--set-default]
-//   [--install-voice <folder>] [--remove-voice <id>]   (started by the window itself, elevated: added_voices.h)
+//   [--install-voice <folder> --voice-hashes <sha256,sha256,sha256>] [--remove-voice <id>]   (started by the window itself, elevated: added_voices.h)
 #include <windows.h>
 #include <commctrl.h>
 #include <objbase.h>
@@ -29,7 +29,7 @@ constexpr wchar_t kSelfTestKey[] = L"Software\\Kokoro TTS Test\\SAPI";
 struct Options {
     DialogContext ctx;
     bool set_default = false;
-    std::wstring install_voice, remove_voice;   // the elevated part of Add voice and Remove voice
+    std::wstring install_voice, voice_hashes, remove_voice;   // the elevated part of Add voice and Remove voice
     theme::Mode theme = theme::Mode::Auto;   // --theme: auto follows the Windows app mode (spec 3.3a)
     std::wstring theme_name = L"auto";        // as given, for --screenshot's file names
     std::wstring screenshot_dir;              // --screenshot <dir>
@@ -74,6 +74,8 @@ Options parse_command_line() {
             o.set_default = true;
         } else if (option == L"--install-voice" && has_value) {
             o.install_voice = argv[++i];
+        } else if (option == L"--voice-hashes" && has_value) {
+            o.voice_hashes = argv[++i];
         } else if (option == L"--remove-voice" && has_value) {
             o.remove_voice = argv[++i];
         } else if (option == L"--parent" && has_value) {
@@ -115,7 +117,7 @@ int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In
     controls.dwICC = ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES | ICC_UPDOWN_CLASS | ICC_PROGRESS_CLASS | ICC_STANDARD_CLASSES | ICC_TAB_CLASSES;
     InitCommonControlsEx(&controls);
     const Options o = parse_command_line();
-    if (!o.install_voice.empty()) return static_cast<int>(install_voice(o.install_voice, own_voices_dir()));
+    if (!o.install_voice.empty()) return static_cast<int>(install_voice(o.install_voice, o.voice_hashes, own_voices_dir()));
     if (!o.remove_voice.empty()) return static_cast<int>(remove_voice(o.remove_voice, own_voices_dir()));
     theme::init(o.theme);   // before the first dialog
     int rc = 0;

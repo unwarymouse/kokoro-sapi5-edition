@@ -51,6 +51,14 @@ std::wstring zip_of(const fs::path& path, const std::vector<std::pair<std::strin
     return path.wstring();
 }
 
+// As Add voice does it: the staged files held and hashed, then copied.
+DWORD install(const fs::path& staged, const fs::path& voices) {
+    StagedVoice held;
+    std::wstring error;
+    if (!held.hold(staged.wstring(), error)) return ERROR_FILE_NOT_FOUND;
+    return install_voice(staged.wstring(), held.hashes, voices.wstring());
+}
+
 constexpr char kOneVoice[] = R"({"voices":[{"id":"af_sky","name":"Sky","language":"en-US","espeak":"en-us","gender":"female"}]})";
 } // namespace
 
@@ -116,15 +124,15 @@ TEST_CASE("Add voice: the voice in a zip, unpacked, installed, replaced and remo
     CHECK(entries(staging / L"am_tom") == 3);   // without config.json
 
     fs::create_directories(voices / L".adding-am_old-1");   // what a crash left
-    CHECK(install_voice((staging / L"am_tom").wstring(), voices.wstring()) == ERROR_SUCCESS);
+    CHECK(install(staging / L"am_tom", voices) == ERROR_SUCCESS);
     CHECK(read(voices / L"am_tom" / L"am_tom.bin") == "style");
     CHECK(entries(voices) == 1);
     write(staging / L"am_tom" / L"am_tom.bin", "newer");
-    CHECK(install_voice((staging / L"am_tom").wstring(), voices.wstring()) == ERROR_SUCCESS);
+    CHECK(install(staging / L"am_tom", voices) == ERROR_SUCCESS);
     CHECK(read(voices / L"am_tom" / L"am_tom.bin") == "newer");
     CHECK(entries(voices) == 1);
     fs::remove(staging / L"am_tom" / L"am_tom.bin");   // a copy that fails leaves the voice that was there
-    CHECK(install_voice((staging / L"am_tom").wstring(), voices.wstring()) == ERROR_FILE_NOT_FOUND);
+    CHECK(install(staging / L"am_tom", voices) == ERROR_FILE_NOT_FOUND);
     CHECK(read(voices / L"am_tom" / L"am_tom.bin") == "newer");
     CHECK(entries(voices) == 1);
 
@@ -140,6 +148,64 @@ TEST_CASE("Add voice: the voice in a zip, unpacked, installed, replaced and remo
     fs::create_directories(s.dir / L"stopped");
     CHECK_FALSE(unpack_voice(zip, L"am_tom", (s.dir / L"stopped").wstring(), cancelled, error));
     CHECK(error.empty());
+}
+
+TEST_CASE("Remove voice and a replacement leave the files a linked voice folder leads to") {
+    const Scratch s(L"added_link");
+    const fs::path voices = s.dir / L"voices", mine = s.dir / L"mine", staged = s.dir / L"staging" / L"am_tom";
+    write(staged / L"am_tom.onnx", "new");
+    write(staged / L"am_tom.bin", "new");
+    write(mine / L"am_tom.onnx", "my model");
+    write(mine / L"notes" / L"a.txt", "my notes");
+    fs::create_directories(voices);
+    const auto junction = [&] {
+        return _wsystem((L"mklink /J \"" + (voices / L"am_tom").wstring() + L"\" \"" + mine.wstring() + L"\" >nul").c_str()) == 0;
+    };
+    REQUIRE(junction());
+    CHECK(remove_voice(L"am_tom", voices.wstring()) == ERROR_SUCCESS);
+    CHECK(entries(voices) == 0);
+    CHECK(read(mine / L"am_tom.onnx") == "my model");
+    REQUIRE(junction());
+    CHECK(install(staged, voices) == ERROR_SUCCESS);
+    CHECK(entries(voices) == 1);
+    CHECK(read(voices / L"am_tom" / L"am_tom.onnx") == "new");
+    CHECK(read(mine / L"am_tom.onnx") == "my model");
+    CHECK(read(mine / L"notes" / L"a.txt") == "my notes");
+}
+
+TEST_CASE("a replacement that was cut off: the old voice comes back") {
+    const Scratch s(L"added_cut_off");
+    const fs::path voices = s.dir / L"voices";
+    write(voices / L".replacing-am_tom-123" / L"am_tom.onnx", "old");
+    write(voices / L".adding-am_tom-123" / L"am_tom.onnx", "half");
+    write(voices / L".replacing-am_tim-123" / L"am_tim.onnx", "old");   // its successor came: only the clean-up is missing
+    write(voices / L"am_tim" / L"am_tim.onnx", "new");
+    CHECK(remove_voice(L"am_other", voices.wstring()) == ERROR_SUCCESS);
+    CHECK(read(voices / L"am_tom" / L"am_tom.onnx") == "old");
+    CHECK(read(voices / L"am_tim" / L"am_tim.onnx") == "new");
+    CHECK(entries(voices) == 2);
+}
+
+TEST_CASE("only the files that were tried are installed") {
+    const Scratch s(L"added_swapped");
+    const fs::path voices = s.dir / L"voices", staged = s.dir / L"staging" / L"am_tom";
+    write(staged / L"am_tom.onnx", "tried");
+    write(staged / L"am_tom.bin", "tried");
+    std::wstring hashes, error;
+    {
+        StagedVoice held;
+        REQUIRE(held.hold(staged.wstring(), error));
+        hashes = held.hashes;
+        CHECK_FALSE(MoveFileExW((staged / L"am_tom.onnx").c_str(), (staged / L"x").c_str(), 0));
+        CHECK_FALSE(MoveFileExW(staged.c_str(), (s.dir / L"elsewhere").c_str(), 0));
+        CHECK_FALSE(DeleteFileW((staged / L"am_tom.bin").c_str()));
+    }
+    write(staged / L"am_tom.bin", "swapped");
+    CHECK(install_voice(staged.wstring(), hashes, voices.wstring()) == ERROR_FILE_INVALID);
+    CHECK(install_voice(staged.wstring(), L"", voices.wstring()) == ERROR_INVALID_PARAMETER);
+    CHECK(entries(voices) == 0);
+    write(staged / L"am_tom.bin", "tried");
+    CHECK(install_voice(staged.wstring(), hashes, voices.wstring()) == ERROR_SUCCESS);
 }
 
 TEST_CASE("Add voice: zips that hold no usable voice say why") {

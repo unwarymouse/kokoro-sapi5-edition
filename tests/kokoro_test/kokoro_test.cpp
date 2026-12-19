@@ -6,6 +6,7 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 #include <doctest.h>
 #include <windows.h>
+#include <bcrypt.h>
 #include <psapi.h>
 #include <algorithm>
 #include <atomic>
@@ -24,6 +25,7 @@
 #include <vector>
 #include <json.hpp>
 #include "audio_trim.h"
+#include "espeak_files.h"
 #include "espeak_g2p.h"
 #include "g2p.h"
 #include "g2p_en.h"
@@ -749,6 +751,56 @@ TEST_CASE("an added voice's style table: raw or NumPy, and nothing else") {
     std::filesystem::remove_all(dir);
 }
 
+namespace {
+std::string huge_table() {
+    const std::vector<float> table(static_cast<size_t>(kStyleTableRows) * kStyleDim, 3e38f);
+    return {reinterpret_cast<const char*>(table.data()), table.size() * sizeof(float)};
+}
+std::string sha256_hex(const std::string& bytes) {
+    unsigned char hash[32]{};
+    BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, reinterpret_cast<PUCHAR>(const_cast<char*>(bytes.data())), static_cast<ULONG>(bytes.size()), hash, sizeof hash);
+    std::string hex;
+    for (const unsigned char b : hash) { hex += "0123456789abcdef"[b >> 4]; hex += "0123456789abcdef"[b & 15]; }
+    return hex;
+}
+} // namespace
+
+TEST_CASE("eSpeak NG's files of another version are sound when files.sha256 says so") {
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / L"kokoro_sapi_tests" / L"espeak_other";
+    fs::remove_all(dir);
+    fs::create_directories(dir.parent_path());
+    fs::copy(g_espeak_data, dir, fs::copy_options::recursive);
+    fs::remove(dir / L"files.sha256");
+    std::string error;
+    int warned = 0;
+    on_espeak_file_damaged([&](const std::wstring&) { ++warned; });
+    const auto list = [&] {
+        std::string text;
+        for (const auto& e : fs::recursive_directory_iterator(dir))
+            if (e.is_regular_file() && e.path().filename() != L"files.sha256")
+                text += sha256_hex(get(e.path())) + "  " + to_utf8(fs::relative(e.path(), dir).wstring()) + "\n";
+        put(dir / L"files.sha256", text);
+    };
+    CHECK(espeak_core_files_ok(dir.wstring(), error));
+    for (const wchar_t* name : {L"phondata", L"es_dict"}) put(dir / name, get(dir / name) + "x");
+    CHECK_FALSE(espeak_core_files_ok(dir.wstring(), error));
+    CHECK_FALSE(espeak_dictionary_ok(dir.wstring(), "es", error));
+    CHECK(warned == 2);
+    list();
+    error.clear();
+    CHECK(espeak_core_files_ok(dir.wstring(), error));
+    CHECK(espeak_dictionary_ok(dir.wstring(), "es", error));
+    CHECK(error.empty());
+    CHECK(warned == 2);
+    for (const wchar_t* name : {L"phondata", L"es_dict"}) put(dir / name, get(dir / name) + "y");   // damaged after all
+    CHECK_FALSE(espeak_core_files_ok(dir.wstring(), error));
+    CHECK_FALSE(espeak_dictionary_ok(dir.wstring(), "es", error));
+    CHECK(warned == 4);
+    on_espeak_file_damaged({});
+    fs::remove_all(dir);
+}
+
 TEST_CASE("the backend: voices added beside the model folder") {
     namespace fs = std::filesystem;
     // Beside the test's model folder, so that the model can be a hard link
@@ -802,7 +854,28 @@ TEST_CASE("the backend: voices added beside the model folder") {
         CHECK_FALSE(check_added_voice((root / L"voices" / L"am_second").wstring(), tuning, error));
         CHECK(error.find("am_second.bin") != std::string::npos);
         fs::remove_all(root / L"voices" / L"am_second");   // its model was read and let go: nothing holds the files
-        CHECK_FALSE(b->has_voice("am_second"));
+        // A program that is reading with it does not fall silent; an id that never was there is still unknown
+        CHECK(b->has_voice("am_second"));
+        CHECK(samples("am_second") > 12000);
+        CHECK_FALSE(b->has_voice("am_never"));
+        // Held by another program for a moment: the default voice, then its own again, though its files did not change
+        add(L"am_held");
+        const HANDLE held = CreateFileW((root / L"voices" / L"am_held" / L"am_held.bin").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        REQUIRE(held != INVALID_HANDLE_VALUE);
+        const size_t as_default = samples("am_held");
+        CHECK(as_default > 12000);
+        CloseHandle(held);
+        CHECK(samples("am_held") == as_default);   // not tried again at once
+        Sleep(5500);
+        CHECK(samples("am_held") == samples("am_first"));
+        CHECK(samples("am_held") != as_default);
+        // A model that loads and does not run: the style input renamed to another row width cannot be made here, so a
+        // table whose numbers overflow stands in for it: the audio is not a number
+        add(L"am_nan");
+        put(root / L"voices" / L"am_nan" / L"am_nan.bin", huge_table());
+        CHECK_FALSE(check_added_voice((root / L"voices" / L"am_nan").wstring(), tuning, error));
+        std::printf("  a table of huge numbers: %s\n", error.c_str());
+        CHECK(samples("am_nan") > 12000);
         // A cancel reaches a model that loads after it
         b->cancel();
         CHECK(b->synthesize("am_first", "The quick brown fox.", 1.0f, [] { return false; }, [](std::vector<int16_t>&&) {}, error) == proto::kDoneCancelled);

@@ -4,6 +4,10 @@
 
 // eSpeak NG trusts its data files: a damaged one (a bad disk, a copy cut short) makes it read outside its buffers and
 // takes the host down. So each is compared with the SHA-256 it had when the host was built before eSpeak NG reads it.
+//
+// After an update that left the old host in place until a restart the files are sound, but another version's. So
+// espeak-ng-data\files.sha256 (written by build.py stage, installed after the files) lists what they were when packed,
+// "<sha256>  <path>" on each line, and files that agree with it are accepted too.
 namespace kokoro_sapi::host {
 
 // The files every language needs: the phoneme tables, the English dictionary (other languages pass English words to it)

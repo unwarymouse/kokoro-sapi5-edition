@@ -1,9 +1,11 @@
 // Add voice and Remove voice (added_voices.h).
 #include "added_voices.h"
+#include <bcrypt.h>
 #include <objbase.h>
 #include <shellapi.h>
 #include <algorithm>
 #include <exception>
+#include <iterator>
 #include <memory>
 #include <system_error>
 #include <utility>
@@ -19,6 +21,8 @@ namespace {
 constexpr unsigned long long kMaxModelBytes = 1ull << 31;   // Kokoro's model is 326 MB
 constexpr unsigned long long kMaxSmallBytes = 4ull << 20;   // the style table (522 KB) and the model card
 constexpr DWORD kCheckMs = 120000;                          // the host's trial of the voice: about 2 s
+constexpr DWORD kTurnMs = 120000;                           // for another add or remove on this computer to end
+constexpr const wchar_t* kExtensions[] = {L".onnx", L".bin", L".MODEL_CARD"};   // the card may be missing
 constexpr wchar_t kNotAZip[] = L"This file is no zip file, or it is damaged.";
 constexpr wchar_t kNoVoice[] = L"This zip holds no Kokoro voice: no .onnx file with a .bin file of the same name beside it.";
 
@@ -105,8 +109,19 @@ size_t write_out(void* opaque, mz_uint64, const void* data, size_t bytes) {   //
     return n;
 }
 
-// The folder's files, and then the folder. It must hold no folders of its own (has_subfolder): no voice has any.
+// Whether the folder is a junction or a symbolic link: what it shows belongs to another place.
+bool is_link(const std::wstring& folder) {
+    WIN32_FIND_DATAW found{};
+    const HANDLE find = FindFirstFileW(folder.c_str(), &found);
+    if (find == INVALID_HANDLE_VALUE) return false;
+    FindClose(find);
+    return (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && IsReparseTagNameSurrogate(found.dwReserved0);
+}
+
+// The folder's files, and then the folder. It must hold no folders of its own (has_subfolder): no voice has any. Of a
+// link only the link goes, never the files it leads to.
 DWORD delete_folder(const std::wstring& folder) {
+    if (is_link(folder)) return RemoveDirectoryW(folder.c_str()) ? DWORD{ERROR_SUCCESS} : GetLastError();
     WIN32_FIND_DATAW found{};
     DWORD error = ERROR_SUCCESS;
     const HANDLE find = FindFirstFileW(join_path(folder, L"*").c_str(), &found);
@@ -123,6 +138,7 @@ DWORD delete_folder(const std::wstring& folder) {
 }
 
 bool has_subfolder(const std::wstring& folder) {
+    if (is_link(folder)) return false;   // only the link is ever moved or deleted
     WIN32_FIND_DATAW found{};
     const HANDLE find = FindFirstFileW(join_path(folder, L"*").c_str(), &found);
     if (find == INVALID_HANDLE_VALUE) return false;
@@ -150,19 +166,97 @@ std::wstring aside(const std::wstring& voices_dir, const wchar_t* what, const st
     return join_path(voices_dir, L"." + std::wstring(what) + L"-" + id + L"-" + std::to_wstring(GetCurrentProcessId()));
 }
 
-// What an add or a remove that was cut off (a crash, the power) left behind.
-void sweep(const std::wstring& voices_dir) {
-    std::vector<std::wstring> left;
-    WIN32_FIND_DATAW found{};
-    for (const wchar_t* pattern : {L".adding-*", L".removing-*"}) {
-        const HANDLE find = FindFirstFileW(join_path(voices_dir, pattern).c_str(), &found);
-        if (find == INVALID_HANDLE_VALUE) continue;
-        do {
-            if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) left.push_back(join_path(voices_dir, found.cFileName));
-        } while (FindNextFileW(find, &found));
-        FindClose(find);
+// One add or remove at a time on this computer: each begins with sweep(), which must not meet another's folders.
+class Turn {
+public:
+    Turn() : mutex_(CreateMutexW(nullptr, FALSE, L"Global\\KokoroTTS.SAPI.Voices")) {
+        if (!mutex_) { error_ = GetLastError(); return; }
+        const DWORD wait = WaitForSingleObject(mutex_.get(), kTurnMs);
+        held_ = wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED;
+        if (!held_) error_ = wait == WAIT_TIMEOUT ? DWORD{ERROR_BUSY} : GetLastError();
     }
-    for (const std::wstring& folder : left) delete_folder(folder);
+    ~Turn() { if (held_) ReleaseMutex(mutex_.get()); }
+    Turn(const Turn&) = delete;
+    Turn& operator=(const Turn&) = delete;
+    DWORD error() const { return error_; }
+private:
+    File mutex_;
+    bool held_ = false;
+    DWORD error_ = ERROR_SUCCESS;
+};
+
+std::vector<std::wstring> folders_like(const std::wstring& voices_dir, const wchar_t* pattern) {
+    std::vector<std::wstring> names;
+    WIN32_FIND_DATAW found{};
+    const HANDLE find = FindFirstFileW(join_path(voices_dir, pattern).c_str(), &found);
+    if (find == INVALID_HANDLE_VALUE) return names;
+    do {
+        if (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) names.push_back(found.cFileName);
+    } while (FindNextFileW(find, &found));
+    FindClose(find);
+    return names;
+}
+
+// What an add or a remove that was cut off (a crash, the power) left behind. A voice that was moved aside to be replaced
+// and whose successor never came goes back to its place. Only under a Turn.
+void sweep(const std::wstring& voices_dir) {
+    constexpr size_t kPrefix = std::size(L".replacing-") - 1;
+    for (const std::wstring& name : folders_like(voices_dir, L".replacing-*")) {
+        const std::wstring id = name.substr(kPrefix, name.find_last_of(L'-') - kPrefix);
+        if (name.find_last_of(L'-') < kPrefix || !valid_added_id(id)) continue;
+        const std::wstring folder = join_path(voices_dir, name), target = join_path(voices_dir, id);
+        if (directory_exists(target)) delete_folder(folder);
+        else move_folder(folder, target);   // when that fails it stays, for the next time
+    }
+    for (const wchar_t* pattern : {L".adding-*", L".removing-*"})
+        for (const std::wstring& name : folders_like(voices_dir, pattern)) delete_folder(join_path(voices_dir, name));
+}
+
+struct CloseHash { void operator()(void* h) const { BCryptDestroyHash(h); } };
+
+// The SHA-256 of an open file from its start, as hex; its bytes are written to `out` on the way unless that is null.
+std::wstring hash_file(HANDLE file, HANDLE out, DWORD& error) {
+    const auto failed = [&error](DWORD code) { error = code; return std::wstring(); };
+    BCRYPT_HASH_HANDLE raw = nullptr;
+    if (BCryptCreateHash(BCRYPT_SHA256_ALG_HANDLE, &raw, nullptr, 0, nullptr, 0, 0) != 0) return failed(ERROR_GEN_FAILURE);
+    const std::unique_ptr<void, CloseHash> hash(raw);
+    std::vector<unsigned char> buffer(1 << 20);
+    if (!SetFilePointerEx(file, LARGE_INTEGER{}, nullptr, FILE_BEGIN)) return failed(GetLastError());
+    for (;;) {
+        DWORD n = 0, written = 0;
+        if (!ReadFile(file, buffer.data(), static_cast<DWORD>(buffer.size()), &n, nullptr)) return failed(GetLastError());
+        if (n == 0) break;
+        if (BCryptHashData(raw, buffer.data(), n, 0) != 0) return failed(ERROR_GEN_FAILURE);
+        if (out && !WriteFile(out, buffer.data(), n, &written, nullptr)) return failed(GetLastError());
+    }
+    unsigned char bytes[32]{};
+    if (BCryptFinishHash(raw, bytes, sizeof bytes, 0) != 0) return failed(ERROR_GEN_FAILURE);
+    constexpr wchar_t kHex[] = L"0123456789abcdef";
+    std::wstring hex;
+    for (const unsigned char b : bytes) { hex += kHex[b >> 4]; hex += kHex[b & 15]; }
+    error = ERROR_SUCCESS;
+    return hex;
+}
+
+// Open for reading; nobody can write to it, rename it or delete it until it is closed.
+File open_held(const std::wstring& path) {
+    return file_or_null(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
+}
+
+// Copies `from` to the new file `to`. A file with another hash is refused before a byte of it is written: it may be one
+// that only an administrator can read.
+DWORD copy_checked(const std::wstring& from, const std::wstring& to, const std::wstring& hash) {
+    const File in = open_held(from);
+    if (!in) return GetLastError();
+    DWORD error = ERROR_SUCCESS;
+    const std::wstring before = hash_file(in.get(), nullptr, error);
+    if (error != ERROR_SUCCESS) return error;
+    if (before != hash) return ERROR_FILE_INVALID;
+    const File out = file_or_null(CreateFileW(to.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
+    if (!out) return GetLastError();
+    const std::wstring copied = hash_file(in.get(), out.get(), error);
+    if (error != ERROR_SUCCESS) return error;
+    return copied == hash ? DWORD{ERROR_SUCCESS} : DWORD{ERROR_FILE_INVALID};
 }
 
 // `exe --check-voice <folder>`: empty when the voice speaks, else the sentence that says why not.
@@ -269,24 +363,45 @@ bool unpack_voice(const std::wstring& zip_path, const std::wstring& id, const st
     return true;
 }
 
-DWORD install_voice(const std::wstring& staged_folder, const std::wstring& voices_dir) {
+bool StagedVoice::hold(const std::wstring& folder, std::wstring& error) {
+    const std::wstring id = last_part(folder);
+    hashes.clear();
+    for (size_t i = 0; i < std::size(kExtensions); ++i) {
+        const std::wstring path = join_path(folder, id + kExtensions[i]);
+        if (i > 0) hashes += L',';
+        if (i == 2 && !file_exists(path)) continue;   // no card
+        File file = open_held(path);
+        DWORD code = file ? DWORD{ERROR_SUCCESS} : GetLastError();
+        if (file) hashes += hash_file(file.get(), nullptr, code);
+        if (code != ERROR_SUCCESS) {
+            error = L"The unpacked voice could not be read: " + windows_message(code) + L".";
+            return false;
+        }
+        files_.emplace_back(file.release(), &CloseHandle);
+    }
+    return true;
+}
+
+DWORD install_voice(const std::wstring& staged_folder, const std::wstring& hashes, const std::wstring& voices_dir) {
     const std::wstring id = last_part(staged_folder);
     if (!valid_added_id(id) || voices_dir.empty()) return ERROR_INVALID_NAME;
+    const size_t first = hashes.find(L','), second = first == std::wstring::npos ? first : hashes.find(L',', first + 1);
+    if (second == std::wstring::npos) return ERROR_INVALID_PARAMETER;
+    const std::wstring expected[] = {hashes.substr(0, first), hashes.substr(first + 1, second - first - 1), hashes.substr(second + 1)};
     if (!ensure_directory(voices_dir)) return ERROR_PATH_NOT_FOUND;
+    const Turn turn;
+    if (turn.error() != ERROR_SUCCESS) return turn.error();
     sweep(voices_dir);
-    const std::wstring target = join_path(voices_dir, id), fresh = aside(voices_dir, L"adding", id), old = aside(voices_dir, L"removing", id);
+    const std::wstring target = join_path(voices_dir, id), fresh = aside(voices_dir, L"adding", id), old = aside(voices_dir, L"replacing", id);
     const bool replace = directory_exists(target);
     if (replace && has_subfolder(target)) return ERROR_DIR_NOT_EMPTY;
     if (!CreateDirectoryW(fresh.c_str(), nullptr)) return GetLastError();
     DWORD error = ERROR_SUCCESS;
-    for (const std::wstring extension : {L".onnx", L".bin", L".MODEL_CARD"}) {
-        const std::wstring from = join_path(staged_folder, id + extension);
-        if (extension == L".MODEL_CARD" && !file_exists(from)) continue;
+    for (size_t i = 0; i < std::size(kExtensions) && error == ERROR_SUCCESS; ++i) {
+        const std::wstring name = id + kExtensions[i];
+        if (i == 2 && expected[i].empty()) continue;   // no card
         // Copied, not moved: a moved file would keep the temporary folder's permissions, and other users could not read it.
-        if (!CopyFileW(from.c_str(), join_path(fresh, id + extension).c_str(), TRUE)) {
-            error = GetLastError();
-            break;
-        }
+        error = copy_checked(join_path(staged_folder, name), join_path(fresh, name), expected[i]);
     }
     if (error == ERROR_SUCCESS && replace) error = move_folder(target, old);
     if (error == ERROR_SUCCESS) {
@@ -300,6 +415,8 @@ DWORD install_voice(const std::wstring& staged_folder, const std::wstring& voice
 
 DWORD remove_voice(const std::wstring& id, const std::wstring& voices_dir) {
     if (!valid_added_id(id) || voices_dir.empty()) return ERROR_INVALID_NAME;
+    const Turn turn;
+    if (turn.error() != ERROR_SUCCESS) return turn.error();
     sweep(voices_dir);
     const std::wstring target = join_path(voices_dir, id), old = aside(voices_dir, L"removing", id);
     if (!directory_exists(target)) return ERROR_SUCCESS;
@@ -352,9 +469,13 @@ VoiceJob::Result VoiceJob::run_add(const std::wstring& zip_path, const std::wstr
     if (staging.empty()) return {false, L"The voice could not be unpacked: no temporary folder could be made."};
     const std::wstring folder = join_path(staging, id_);
     Result r;
-    if (unpack_voice(zip_path, id_, staging, cancel_, r.error)) {
-        r.error = try_voice(host_exe, folder, staging, cancel_);
-        if (r.error.empty() && !cancel_) r = run_elevated(L"--install-voice \"" + folder + L"\"", owner, L"The voice could not be added: ");
+    {   // what is tried is what is installed: the files are held from before the trial until the elevated copy is done
+        StagedVoice staged;
+        if (unpack_voice(zip_path, id_, staging, cancel_, r.error) && staged.hold(folder, r.error)) {
+            r.error = try_voice(host_exe, folder, staging, cancel_);
+            if (r.error.empty() && !cancel_)
+                r = run_elevated(L"--install-voice \"" + folder + L"\" --voice-hashes " + staged.hashes, owner, L"The voice could not be added: ");
+        }
     }
     if (directory_exists(folder)) delete_folder(folder);
     delete_folder(staging);

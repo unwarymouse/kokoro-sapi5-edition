@@ -1,6 +1,8 @@
 #include "espeak_files.h"
 #include <windows.h>
 #include <bcrypt.h>
+#include <algorithm>
+#include <sstream>
 #include <string_view>
 #include <vector>
 #include "paths.h"
@@ -9,8 +11,8 @@
 namespace kokoro_sapi::host {
 
 namespace {
-struct Known { std::wstring_view path; std::string_view sha256; };
-constexpr Known kFiles[] = {
+struct Known { std::wstring path; std::string sha256; };
+const std::vector<Known> kFiles = {
 #include "espeak_hashes.inc"
 };
 // With one of these missing eSpeak NG does not start, or says nothing.
@@ -60,8 +62,30 @@ State check(const std::wstring& path, std::string_view sha256, DWORD& code) {
     return hex == sha256 ? State::ok : State::damaged;
 }
 
-bool file_ok(const std::wstring& data_dir, const Known& known, bool needed, std::string& error) {
-    const std::wstring path = join_path(data_dir, std::wstring(known.path));
+const Known* find_file(const std::vector<Known>& files, std::wstring_view path) {
+    const auto it = std::find_if(files.begin(), files.end(), [&](const Known& f) { return f.path == path; });
+    return it == files.end() ? nullptr : &*it;
+}
+
+// files.sha256; empty when there is none, or it lacks a file every language needs.
+std::vector<Known> installed_files(const std::wstring& data_dir) {
+    std::vector<unsigned char> bytes;
+    DWORD code = 0;
+    if (read_file(join_path(data_dir, L"files.sha256"), bytes, code) != State::ok) return {};
+    std::vector<Known> files;
+    std::istringstream lines(std::string(bytes.begin(), bytes.end()));
+    for (std::string line; std::getline(lines, line);) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.size() > 66 && line[64] == ' ' && line[65] == ' ') files.push_back({to_utf16(line.substr(66)), line.substr(0, 64)});
+    }
+    for (const std::wstring_view name : kCore)
+        if (!find_file(files, name)) return {};
+    return files;
+}
+
+// `damaged`: the path of a damaged or missing file, for the handler.
+bool file_ok(const std::wstring& data_dir, const Known& known, bool needed, std::string& error, std::wstring& damaged) {
+    const std::wstring path = join_path(data_dir, known.path);
     DWORD code = 0;
     const State state = check(path, known.sha256, code);
     if (state == State::ok || (!needed && state != State::damaged)) return true;
@@ -71,26 +95,56 @@ bool file_ok(const std::wstring& data_dir, const Known& known, bool needed, std:
     }
     error = std::string("a file of Kokoro TTS is ") + (state == State::missing ? "missing: " : "damaged: ") + to_utf8(path) +
             ". Run the Kokoro TTS setup again to repair it.";
-    if (handler()) handler()(path);
+    damaged = path;
     return false;
 }
-} // namespace
 
-bool espeak_core_files_ok(const std::wstring& data_dir, std::string& error) {
-    for (const Known& f : kFiles) {
+bool core_files_ok(const std::wstring& data_dir, const std::vector<Known>& files, std::string& error, std::wstring& damaged) {
+    for (const Known& f : files) {
         bool core = false;
         for (const std::wstring_view name : kCore) core = core || f.path == name;
         if (!core && f.path.ends_with(L"_dict")) continue;   // espeak_dictionary_ok's, when its language is spoken
-        if (!file_ok(data_dir, f, core, error)) return false;
+        if (!file_ok(data_dir, f, core, error, damaged)) return false;
     }
     return true;
 }
 
+bool refused(const std::wstring& damaged) {
+    if (!damaged.empty() && handler()) handler()(damaged);
+    return false;
+}
+} // namespace
+
+// All of one version, the host's or the installed list's: the phoneme tables of two do not fit each other.
+bool espeak_core_files_ok(const std::wstring& data_dir, std::string& error) {
+    std::wstring damaged;
+    if (core_files_ok(data_dir, kFiles, error, damaged)) return true;
+    const std::vector<Known> installed = installed_files(data_dir);
+    if (!installed.empty()) {
+        damaged.clear();
+        if (core_files_ok(data_dir, installed, error, damaged)) {
+            error.clear();
+            return true;
+        }
+    }
+    return refused(damaged);
+}
+
 bool espeak_dictionary_ok(const std::wstring& data_dir, const std::string& language, std::string& error) {
     const std::wstring name = to_utf16(language.substr(0, language.find('-'))) + L"_dict";
-    for (const Known& f : kFiles)
-        if (f.path == name) return file_ok(data_dir, f, true, error);
-    return true;   // no voice of the catalogue speaks it
+    const Known* own = find_file(kFiles, name);
+    if (!own) return true;   // no voice of the catalogue speaks it
+    std::wstring damaged;
+    if (file_ok(data_dir, *own, true, error, damaged)) return true;
+    const std::vector<Known> installed = installed_files(data_dir);
+    const Known* other = find_file(installed, name);
+    std::string ignored;
+    std::wstring ignored_path;
+    if (other && file_ok(data_dir, *other, true, ignored, ignored_path)) {
+        error.clear();
+        return true;
+    }
+    return refused(damaged);
 }
 
 void on_espeak_file_damaged(std::function<void(const std::wstring& path)> h) { handler() = std::move(h); }

@@ -59,9 +59,10 @@ std::unique_ptr<ISynthBackend> make_stub_backend();
 // reference does); any text still longer than 510 tokens runs as several inferences, cut at punctuation or a space.
 // A voice the user added (voice_catalogue.h) speaks with its own model, loaded when it is first asked for, and with eSpeak
 // NG's phonemes alone, which it was trained on. At most one such model is kept, beside Kokoro's own; of the two, one that
-// has not spoken for a minute is freed at the next request. An added voice whose files cannot be used is spoken by the
-// catalogue's default voice (logged): a screen reader must not fall silent over it. Voices added or removed while the
-// host runs are seen at the next request.
+// has not spoken for a minute is freed at the next request. An added voice that cannot be used (its files do not load, its
+// model does not run), or that was removed after a request named it, is spoken by the catalogue's default voice (logged):
+// a screen reader must not fall silent over it. One that failed is tried again when its files change, and after some
+// seconds, later minutes. Voices added or removed while the host runs are seen at the next request.
 // Each request is logged on one line (see tools/analyze_host_log.py):
 //   "synth <voice>: <n> chars, <n> tokens, <n> runs, audio <ms> ms, synth <ms> ms, g2p <ms> ms, first audio <ms> ms, rtf <x>"
 std::unique_ptr<ISynthBackend> make_kokoro_backend();

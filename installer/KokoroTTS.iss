@@ -58,6 +58,8 @@ CloseApplications=yes
 CloseApplicationsFilter=*.exe,*.dll
 CloseApplicationsFilterExcludes=KokoroSapi.dll
 RestartApplications=no
+; The host looks for this mutex (src\host\main.cpp): while Setup copies, files of two versions are no damage to warn of.
+SetupMutex=KokoroTTS.SAPI.Setup,Global\KokoroTTS.SAPI.Setup
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -82,7 +84,9 @@ Source: "{#StageDir}\bin\onnxruntime.dll"; DestDir: "{app}\bin"; Flags: ignoreve
 Source: "{#StageDir}\bin\KokoroSapiHost.exe"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
 Source: "{#StageDir}\bin\KokoroVoiceSettings.exe"; DestDir: "{app}\bin"; Flags: ignoreversion restartreplace uninsrestartdelete
 ; eSpeak NG's data (the host phonemizes with it; the English dictionary is the one patches\espeak-ng compiles).
-Source: "{#StageDir}\espeak-ng-data\*"; Excludes: "*.old"; DestDir: "{app}\espeak-ng-data"; Flags: ignoreversion recursesubdirs createallsubdirs
+; files.sha256 last: it vouches for the others, also to a host of another version (src\host\espeak_files.h).
+Source: "{#StageDir}\espeak-ng-data\*"; Excludes: "*.old,files.sha256"; DestDir: "{app}\espeak-ng-data"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StageDir}\espeak-ng-data\files.sha256"; DestDir: "{app}\espeak-ng-data"; Flags: ignoreversion
 ; The model folder: kokoro-v1.0.onnx (the fp32 Kokoro-82M v1.0 model, 325 MB, read only by the host), its 41 voices
 ; (voices\<id>.bin), the voice catalogue (voices.json, which the Settings window reads too) and misaki's English lexicons
 ; (lexicon\*.json). uninsrestartdelete: a host that a screen reader starts again during the uninstall holds the model
@@ -215,7 +219,8 @@ begin
   finally
     FindClose(Found);
   end;
-  if Any and (SuppressibleMsgBox('Delete the voices you added to Kokoro TTS as well?' + #13#10 + #13#10 + Dir, mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES) then begin
+  { SuppressibleMsgBox alone would still ask in a silent uninstall without /SUPPRESSMSGBOXES. }
+  if Any and not UninstallSilent() and (SuppressibleMsgBox('Delete the voices you added to Kokoro TTS as well?' + #13#10 + #13#10 + Dir, mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES) then begin
     DelTree(Dir, True, True, True);
     RemoveDir(ExpandConstant('{app}'));
   end;

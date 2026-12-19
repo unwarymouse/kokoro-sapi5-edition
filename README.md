@@ -167,7 +167,9 @@ first letters are e Spanish, f French, h Hindi, i Italian and p Brazilian Portug
 - Its English is pronounced by eSpeak NG alone, as Kokoro Voice Trainer trains it, not by the dictionaries
   Kokoro's own voices use.
 - Updating Kokoro TTS keeps the voices you added; the uninstaller asks whether to delete them.
-- If the files of an added voice are damaged, the default voice speaks instead, and `host.log` says why.
+- If an added voice cannot speak (damaged files, or not enough memory), the default voice speaks instead, and
+  `host.log` says why. It is tried again after a few seconds, then at longer intervals, or when its files change.
+- If its folder is a link to another folder, Remove voice removes the link only and leaves your files alone.
 
 ### Speech text tab
 

@@ -249,6 +249,14 @@ bool another_install_took_over() {
 void warn_of_damaged_file(const std::wstring& path) {
     global_log().log("damaged or missing: %ls", path.c_str());
     if (current_user_sid() == L"S-1-5-18") return;
+    // While Setup copies (KokoroTTS.iss, SetupMutex) the files are of two versions for a moment: nothing is damaged.
+    const HANDLE setup = OpenMutexW(SYNCHRONIZE, FALSE, L"Global\\KokoroTTS.SAPI.Setup");
+    const bool setup_runs = setup || GetLastError() == ERROR_ACCESS_DENIED;
+    if (setup) CloseHandle(setup);
+    if (setup_runs) {
+        global_log().log("Setup is running: no warning");
+        return;
+    }
     const std::wstring key_name = std::wstring(kUserSettingsKey) + L"\\DamageWarned";
     HKEY key = nullptr;
     DWORD disposition = 0;

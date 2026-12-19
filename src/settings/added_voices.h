@@ -1,8 +1,10 @@
 #pragma once
 #include <windows.h>
 #include <atomic>
+#include <memory>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace kokoro_sapi::settings {
 
@@ -19,9 +21,22 @@ std::wstring voice_in_zip(const std::wstring& zip_path, std::wstring& error);
 bool unpack_voice(const std::wstring& zip_path, const std::wstring& id, const std::wstring& staging, const std::atomic<bool>& cancel,
                   std::wstring& error);
 
+// The unpacked voice's files, held open so that no program can change or swap them while this lives, and their SHA-256:
+// "<.onnx>,<.bin>,<.MODEL_CARD>" in hex, the last empty when there is no card.
+class StagedVoice {
+public:
+    bool hold(const std::wstring& folder, std::wstring& error);   // false with an `error` sentence
+    std::wstring hashes;
+private:
+    std::vector<std::unique_ptr<void, decltype(&CloseHandle)>> files_;
+};
+
 // What the elevated process does; Windows error codes, 0 for done. install_voice copies <staged folder>, named by the
-// voice's id, to <voices_dir>\<id>, in place of a voice of that id: the old one stays until the new one is complete.
-DWORD install_voice(const std::wstring& staged_folder, const std::wstring& voices_dir);
+// voice's id, to <voices_dir>\<id>, in place of a voice of that id: the old one stays until the new one is complete, and
+// comes back with the next add or remove when the replacement was cut off. Files that do not have `hashes` (StagedVoice)
+// are refused: any program of the user's can write to the temporary folder. Of a voice folder that is a junction or a
+// symbolic link only the link is removed, not the files it leads to.
+DWORD install_voice(const std::wstring& staged_folder, const std::wstring& hashes, const std::wstring& voices_dir);
 DWORD remove_voice(const std::wstring& id, const std::wstring& voices_dir);
 // This program's <install>\voices, from its own place in <install>\bin: what the elevated process works on.
 std::wstring own_voices_dir();

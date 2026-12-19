@@ -623,6 +623,13 @@ def stage_problem() -> str | None:
     return None
 
 
+def espeak_manifest() -> str:
+    """The text of the stage's espeak-ng-data/files.sha256 (src/host/espeak_files.h)."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import gen_espeak_hashes
+    return gen_espeak_hashes.manifest(STAGE / "espeak-ng-data", CATALOGUE)
+
+
 def stale_stage_problem() -> str | None:
     """None when dist/stage is what `stage` would put there now; else what is not. For the installer, which packs the
     stage as it finds it: binaries built since (or not built since VERSION was raised), and the model files against their
@@ -652,6 +659,9 @@ def stale_stage_problem() -> str | None:
     if subprocess.call([sys.executable, str(ROOT / "tools" / "gen_espeak_hashes.py"), str(STAGE / "espeak-ng-data"), str(CATALOGUE),
                         str(BUILD / "x64" / "src" / "host" / "generated" / "espeak_hashes.inc"), "--check"]) != 0:
         return "espeak-ng-data is not what the host was built with: run `python build.py build` first"
+    listed = STAGE / "espeak-ng-data" / "files.sha256"
+    if not listed.is_file() or listed.read_text(encoding="ascii") != espeak_manifest():
+        return "espeak-ng-data/files.sha256 does not list the staged files"
     pins = {p["path"]: p["sha256"] for p in kokoro_pins()}
     files = {MODEL_FILE: MODEL_FILE} | {f"voices/{v['id']}.bin": f"voices/{v['id']}.bin" for v in catalogue_voices()} | \
             {f"lexicon/{f}": f"misaki/{f}" for f in LEXICON_FILES}
@@ -696,6 +706,7 @@ def cmd_stage(args):
     differing = _differing_files(ESPEAK_DIR / "espeak-ng-data", STAGE / "espeak-ng-data")
     if differing:
         sys.exit(f"dist/stage/espeak-ng-data differs from third_party/espeak-ng's: {differing[:5]}")
+    (STAGE / "espeak-ng-data" / "files.sha256").write_text(espeak_manifest(), encoding="ascii", newline="\n")
     for f in bias:   # the dictionaries only, not the README
         shutil.copy2(f, STAGE / "bias" / f.name)
     problem = stage_problem()

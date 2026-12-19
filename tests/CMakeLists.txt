@@ -30,7 +30,7 @@ if(KOKORO_X64)
                  unit/test_voices_model.cpp "${KOKORO_REPO_ROOT}/src/settings/voices_model.cpp"
                  unit/test_theme.cpp "${KOKORO_REPO_ROOT}/src/settings/theme.cpp")
   target_include_directories(unit_tests PRIVATE "${KOKORO_REPO_ROOT}/src/settings")
-  target_link_libraries(unit_tests PRIVATE miniz uxtheme dwmapi comctl32)
+  target_link_libraries(unit_tests PRIVATE miniz bcrypt uxtheme dwmapi comctl32)
   add_executable(host_test host_test/host_test.cpp)
   target_link_libraries(host_test PRIVATE kokoro_common)
   # The Kokoro backend's parts against tests/fixtures/g2p, then the backend on the real model (src/host).
