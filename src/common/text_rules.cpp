@@ -125,6 +125,19 @@ std::wstring group_words(const NumberGroup& g, bool digit_by_digit) {
     return w;
 }
 
+bool is_plain_year(const NumberGroup& g) {
+    return g.integer.size() == 4 && g.fraction.empty() && g.integer >= L"1000" && g.integer <= L"2099";
+}
+
+// Two years joined by a '-', the second one later or the same, maybe its last two digits alone: "1914-1918", "1914-18".
+// Not "2003-04", which may be a month.
+bool is_year_range(const std::vector<NumberGroup>& chain) {
+    if (chain.size() != 2 || !is_plain_year(chain[0]) || !chain[1].fraction.empty()) return false;
+    const std::wstring& from = chain[0].integer;
+    const std::wstring& to = chain[1].integer;
+    return (is_plain_year(chain[1]) && to >= from) || (to.size() == 2 && to[0] != L'0' && to > from.substr(2));
+}
+
 // What may not touch a number: a letter, a digit, ':' or '/' (x86, MP3, 1st, 10:30, 1/2).
 bool blocks_number(wchar_t c) { return is_alnum(c) || c == L':' || c == L'/'; }
 // '#' and the currency signs dollar, pound (U+00A3), euro (U+20AC) and yen (U+00A5): "$5" and "#1" are an amount and a
@@ -695,7 +708,19 @@ std::wstring rewrite_numbers(std::wstring_view text, NumberStyle style) {
                                       std::all_of(chain.begin(), chain.end(), [](const NumberGroup& g) { return g.fraction.empty(); });
                 const bool zero_led = chain.size() == 1 && chain[0].integer.size() >= 2 && chain[0].integer[0] == L'0' &&
                                       chain[0].fraction.empty() && text.substr(i, end - i).find(L',') == std::wstring_view::npos;
-                if ((chain.size() > 1 && by_digit && !iso_date) || zero_led) {
+                // Years and amounts with a thousands comma are no phone number: the G2P reads them, once the hyphen stands
+                // apart (it runs the two numbers together otherwise).
+                const bool range = chain.size() > 1 && by_digit && !iso_date &&
+                                   (is_year_range(chain) || text.substr(i, end - i).find(L',') != std::wstring_view::npos);
+                if (range) {
+                    out.append(text.substr(copied, begin - copied));
+                    if (minus) out += L"minus ";
+                    for (const wchar_t c : text.substr(i, end - i)) {
+                        if (c == L'-') out += L" - ";
+                        else out += c;
+                    }
+                    copied = end;
+                } else if ((chain.size() > 1 && by_digit && !iso_date) || zero_led) {
                     out.append(text.substr(copied, begin - copied));
                     if (minus) out += L"minus ";
                     for (size_t k = 0; k < chain.size(); ++k) {

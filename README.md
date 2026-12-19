@@ -27,7 +27,7 @@ You need:
 
 Nothing else has to be installed first.
 
-1. Download `KokoroTTS-Setup-1.1.2.exe`.
+1. Download `KokoroTTS-Setup-1.1.3.exe`.
 2. Run it. When Windows asks whether the app may make changes to your device, answer Yes: the voice is
    installed for everyone who uses the computer.
 3. Click Next on each page. On the licence page, choose "I accept the agreement" first. The suggested folder,
@@ -199,7 +199,8 @@ These rules change what Kokoro TTS says, never the text a program shows. They ar
   four digits or longer: "555-0123" is "five five five-zero one two three") and numbers with a leading zero
   ("007" is "zero zero seven") are read digit by digit, a minus sign is read as "minus" ("-5 degrees"),
   an amount with one decimal as tens of cents ("$1.5" is "one dollar and fifty cents"), and feet and inches as
-  two numbers (`5'10"`).
+  two numbers (`5'10"`). A range of years ("1914-1918", "1914-18") or of numbers with a thousands comma
+  ("1,000-2,000") is read as two numbers, not as a phone number.
   The other languages' voices read numbers themselves.
 - **Shorten runs of symbols to three characters** (on at first; all voices): `Wow!!!!!!!! Really????????` is
   spoken as "Wow!!! Really???", and a line of `--------` or a row of emoji does not drag on.

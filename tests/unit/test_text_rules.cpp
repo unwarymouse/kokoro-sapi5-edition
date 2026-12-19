@@ -924,6 +924,14 @@ TEST_CASE("number rule for the English G2P: one decimal of an amount, feet and i
     CHECK(g2p(L"It costs $1.5 today, not $1,234.5.") == L"It costs $1.50 today, not $1,234.50.");
     CHECK(g2p(L"\u00A33.5 or \u20AC0.5 or $.5") == L"\u00A33.50 or \u20AC0.50 or $.50");
     CHECK(g2p(L"$1.50 $1 $1.555 1.5 #1.5 $1.5M \u00A51.5") == L"$1.50 $1 $1.555 1.5 #1.5 $1.5M \u00A51.5");
+    CHECK(g2p(L"From 1914-1918, 1914-18, 1,000-2,000 and 900-1,000.") == L"From 1914 - 1918, 1914 - 18, 1,000 - 2,000 and 900 - 1,000.");
+    CHECK(g2p(L"(2020-2020) 1-1,500.5-2") == L"(2020 - 2020) 1 - 1,500.5 - 2");
+    // Not years: phone numbers, the later one first, a month
+    CHECK(g2p(L"1918-1914") == L"one nine one eight-one nine one four");
+    CHECK(g2p(L"555-2000") == L"five five five-two zero zero zero");
+    CHECK(g2p(L"1234-5678") == L"one two three four-five six seven eight");
+    CHECK(g2p(L"2003-04") == L"two zero zero three-zero four");
+    CHECK(g2p(L"1999-12-31") == L"1999-12-31");
     CHECK(g2p(L"He is 5'10\" tall, she 5\u20196\u201D; 6'2.") == L"He is 5 10\" tall, she 5 6\u201D; 6 2.");
     CHECK(g2p(L"the 90's '90s 5' 10 5'10th 5'100") == L"the 90's '90s 5' 10 5'10th 5'100");
     CHECK(rewrite_numbers(L"5'x $1.5") == L"five'x $1.5");

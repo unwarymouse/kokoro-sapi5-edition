@@ -34,6 +34,7 @@
 #include "protocol.h"
 #include "synth_backend.h"
 #include "synth_tuning.h"
+#include "text_rules.h"
 #include "tokenizer.h"
 #include "utf.h"
 #include "voice_catalogue.h"
@@ -669,6 +670,21 @@ TEST_CASE("a text of more than 510 tokens runs as several inferences") {
     const double seconds = static_cast<double>(r.pcm.size()) / proto::kOutputSampleRate;
     std::printf("  %.1f s of audio in %.0f ms\n", seconds, r.ms);
     CHECK(seconds / static_cast<double>(code_points(text)) >= 0.03);
+}
+
+TEST_CASE("ranges of years and of thousands are read as two numbers") {
+    std::string error;
+    const auto said = [&](const std::wstring& text) {
+        std::vector<std::string> chunks;
+        REQUIRE_MESSAGE(english_g2p().phonemes(voice_info("af_heart"), to_utf8(rewrite_numbers(text, NumberStyle::g2p)), chunks, error), error);
+        std::string all;
+        for (const std::string& c : chunks) all += c;
+        std::printf("  %ls: %s\n", text.c_str(), all.c_str());
+        return all;
+    };
+    CHECK(said(L"the war of 1914-1918 ended") == said(L"the war of nineteen fourteen - nineteen eighteen ended"));
+    CHECK(said(L"the war of 1914-18 ended") == said(L"the war of nineteen fourteen - eighteen ended"));
+    CHECK(said(L"about 1,000-2,000 people") == said(L"about one thousand - two thousand people"));
 }
 
 TEST_CASE("punctuation left over after a cut of a long text is not rendered") {

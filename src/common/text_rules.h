@@ -86,13 +86,14 @@ std::wstring three_digit_words(std::wstring_view d3);     // "934" -> "nine thir
 // NumberStyle::g2p is the rule for Kokoro's English, whose G2P (misaki's) reads numbers itself, better than the words
 // above for amounts, years, thousands, decimals, ordinals and units ("$5.20", "1999", "8,000,000", "128GB"): of the
 // groups the rule would read, it writes out only a chain with a group of 4 or more digits other than an ISO date
-// dddd-dd-dd (phone numbers: "555-1234" -> "five five five-one two three four"; the G2P would read "five hundred fifty
+// dddd-dd-dd or a range (phone numbers: "555-1234" -> "five five five-one two three four"; the G2P would read "five hundred fifty
 // five-twelve thirty four"), a single group of two or more digits with a leading zero and no separator, digit by digit
 // ("007" -> "zero zero seven"; the G2P says "seven"), and the minus sign the rule reads, as "minus " before the number
 // as written ("It was -5 degrees" -> "It was minus 5 degrees": the G2P drops "-5" there). Two more it gets wrong: an amount
 // in dollars, pounds or euros with one decimal gets its second ("$1.5" -> "$1.50"; the G2P says "one dollar and five
 // cents"), and feet and inches, 1 or 2 digits on each side of an apostrophe, a space for it ("5'10" -> "5 10"; the G2P
-// reads 510). The rest stays as written.
+// reads 510). A range of years 1000-2099 ("1914-1918", "1914-18") and a chain with a thousands comma ("1,000-2,000") get
+// spaces around the hyphen ("1914 - 1918"), so that the G2P reads each number by itself. The rest stays as written.
 enum class NumberStyle { words, g2p };
 std::wstring rewrite_numbers(std::wstring_view text, NumberStyle style = NumberStyle::words);
 // Links, left to right: "http://" or "https://" (any case) not glued to a letter, digit or one of - _ @ / \ (after a
