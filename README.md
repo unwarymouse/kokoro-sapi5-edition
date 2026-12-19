@@ -258,7 +258,8 @@ longer on a slower one or from a slow disk.
   `host.log` comes from the voice host (one line per request, and how it started: the ONNX Runtime version and
   how many threads it chose). `sapi.log` comes from the voice inside the program that speaks and is written
   when something fails. For a line on every request in `sapi.log`, set the DWORD value `Debug` to 1 under
-  `HKEY_CURRENT_USER\Software\Kokoro TTS\SAPI`, for example from a command prompt:
+  `HKEY_CURRENT_USER\Software\Kokoro TTS\SAPI`, as below. `sapi.log` then also holds the sentences that the speech
+  text rules changed, word for word; without `Debug` neither log holds what was spoken. From a command prompt:
 
   ```
   reg add "HKCU\Software\Kokoro TTS\SAPI" /v Debug /t REG_DWORD /d 1 /f

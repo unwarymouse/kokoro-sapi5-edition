@@ -3,6 +3,7 @@ add_executable(unit_tests
   unit/test_bias.cpp
   unit/test_foreign_scripts.cpp
   unit/test_lexicon.cpp
+  unit/test_logger.cpp
   unit/test_paths.cpp
   unit/test_pcm.cpp
   unit/test_pipe_io.cpp
