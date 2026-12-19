@@ -867,6 +867,7 @@ TEST_CASE("the backend: voices added beside the model folder") {
         const double two = private_mb();
         std::printf("  a second model: %.0f MB\n", two - one);
         CHECK(two - one > 200);
+        CHECK(samples("bf_emma") > 12000);   // its file is missing here: the default voice speaks for it
         CHECK_FALSE(b->has_voice("am_second"));
         add(L"am_second");   // while the host runs
         CHECK(b->has_voice("am_second"));

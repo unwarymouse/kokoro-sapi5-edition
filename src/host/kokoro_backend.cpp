@@ -257,6 +257,12 @@ private:
         std::vector<std::string> chunks;
         if (!g2p_.phonemes(*voice, text, chunks, error)) return proto::kDoneError;
         const double g2p_ms = ms_since(t0);
+        // A voice of Kokoro's whose file is missing or damaged: the default voice speaks its phonemes, as for an added one.
+        if (!voice->added() && voice->id != voices.default_voice && !voices_.style(voice->id, 1, error)) {
+            global_log().log("the voice %ls cannot speak, the default voice does instead: %s", voice->id.c_str(), error.c_str());
+            error.clear();
+            voice = voices.find(voices.default_voice);
+        }
         // One model run per piece: each of the G2P's chunks (English comes in KPipeline's chunks of at most 510
         // phonemes), cut further only if it is still too long for the model.
         std::vector<std::vector<int64_t>> pieces;

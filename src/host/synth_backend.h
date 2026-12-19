@@ -62,7 +62,8 @@ std::unique_ptr<ISynthBackend> make_stub_backend();
 // has not spoken for a minute is freed at the next request. An added voice that cannot be used (its files do not load, its
 // model does not run), or that was removed after a request named it, is spoken by the catalogue's default voice (logged):
 // a screen reader must not fall silent over it. One that failed is tried again when its files change, and after some
-// seconds, later minutes. Voices added or removed while the host runs are seen at the next request.
+// seconds, later minutes. One of the catalogue's own whose style file cannot be read is spoken by the default voice too,
+// and looked at again at each request. Voices added or removed while the host runs are seen at the next request.
 // Each request is logged on one line (see tools/analyze_host_log.py):
 //   "synth <voice>: <n> chars, <n> tokens, <n> runs, audio <ms> ms, synth <ms> ms, g2p <ms> ms, first audio <ms> ms, rtf <x>"
 std::unique_ptr<ISynthBackend> make_kokoro_backend();
