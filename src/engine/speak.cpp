@@ -75,7 +75,7 @@ private:
     bool wants(SPEVENTENUM e) const { return (interest_ & (1ull << e)) != 0; }
     SPEVENT bookmark_event(const std::wstring& name, ULONGLONG offset) const;
     void add_bookmarks_here(const SpeakStep& s);
-    std::vector<SPEVENT> piece_events(const SpeakStep& p, uint64_t piece_bytes) const;
+    std::vector<SPEVENT> piece_events(size_t step, uint64_t piece_bytes) const;
     Flow write_samples(const int16_t* pcm, size_t count, ULONG step_volume, std::vector<SPEVENT>* events);
     Flow write_silence_ms(ULONG ms);
     Flow speak_silence(const SpeakStep& s);
@@ -112,6 +112,7 @@ private:
     HRESULT hr_ = S_OK;
     std::vector<int16_t> slice_;           // one slice with the gain applied
     size_t pieces_written_ = 0;            // for the debug line
+    bool in_sentence_ = false;             // an earlier piece of the current sentence had its sentence event
 };
 
 DWORD SpeakSession::actions() {
@@ -148,20 +149,28 @@ void SpeakSession::add_bookmarks_here(const SpeakStep& s) {
 // over the piece's audio in proportion to their weights; a bookmark goes with the first word at or after it (or at
 // the end of the audio). Offsets are absolute (from bytes_) and non-decreasing; at one offset a bookmark comes first.
 // For sentences and words wParam/lParam are the length and offset in the application's text. Only the events the
-// application asked for.
-std::vector<SPEVENT> SpeakSession::piece_events(const SpeakStep& p, uint64_t piece_bytes) const {
+// application asked for. A sentence cut into pieces (QuickStart, the splitter, a change of rate or volume) has one
+// sentence event, at its first piece that is heard, whose length reaches to the end of its last piece.
+std::vector<SPEVENT> SpeakSession::piece_events(size_t step, uint64_t piece_bytes) const {
+    const SpeakStep& p = steps_[step];
     std::vector<SPEVENT> events;
     const std::vector<TextSpan> words = split_words(p.text);
     const std::vector<uint64_t> offsets = place_word_offsets(p.text, words, piece_bytes);
     if (wants(SPEI_TTS_BOOKMARK))
         for (const BookmarkAt& b : p.bookmarks)
             events.push_back(bookmark_event(b.name, bytes_ + place_bookmark_offset(p.text, words, offsets, b.char_offset, piece_bytes)));
-    if (wants(SPEI_SENTENCE_BOUNDARY)) {
+    if (!in_sentence_ && wants(SPEI_SENTENCE_BOUNDARY)) {
+        ULONG end = p.src_offset + p.src_length;
+        for (size_t i = step; i < steps_.size(); ++i) {
+            if (steps_[i].kind != SpeakStep::Kind::Piece) continue;
+            end = std::max(end, steps_[i].src_offset + steps_[i].src_length);
+            if (steps_[i].sentence_end) break;
+        }
         SPEVENT e{};
         e.eEventId = SPEI_SENTENCE_BOUNDARY;
         e.elParamType = SPET_LPARAM_IS_UNDEFINED;
         e.ullAudioStreamOffset = bytes_;
-        e.wParam = p.src_length;
+        e.wParam = end - p.src_offset;
         e.lParam = static_cast<LPARAM>(p.src_offset);
         events.push_back(e);
     }
@@ -296,6 +305,10 @@ void SpeakSession::complete_skip(size_t first, long current) {
 // Chosen before the text is cut, which goes by its language. False (logged): there is no catalogue.
 bool SpeakSession::choose_voice() {
     paths_ = engine_.paths();
+    if (paths_.install_dir.empty()) {   // Speak without SetObjectToken: a relative path would name the program's own folder
+        engine_log().log("no voice token was set: nothing can speak");
+        return false;
+    }
     std::string problem;
     const VoiceCatalogue& catalogue = engine_.catalogue().current(catalogue_path(paths_.model_dir), problem);
     if (!problem.empty()) engine_log().log("voice catalogue: %s", problem.c_str());
@@ -515,6 +528,7 @@ SpeakSession::Outcome SpeakSession::execute() {
         const size_t k = next_piece++;
         if (pieces_[k].skipped || pieces_[k].silent) {   // nothing to say: its bookmarks fire here
             add_bookmarks_here(step);
+            if (step.sentence_end) in_sentence_ = false;
             continue;
         }
         const Outcome o = speak_piece(k);
@@ -543,9 +557,11 @@ SpeakSession::Outcome SpeakSession::speak_piece(size_t k) {
     top_up();
     if (r != PieceResult::Ok) {   // cancelled, or a host error (logged): nothing to say, but its bookmarks fire
         add_bookmarks_here(p);
+        if (p.sentence_end) in_sentence_ = false;
         return Outcome::Done;
     }
-    std::vector<SPEVENT> events = piece_events(p, pcm.size() * sizeof(int16_t));
+    std::vector<SPEVENT> events = piece_events(piece.step, pcm.size() * sizeof(int16_t));
+    in_sentence_ = !p.sentence_end;
     Flow flow = write_samples(pcm.data(), pcm.size(), p.volume, &events);
     // The pause after a sentence that more speech follows, unless a silence comes next (it is the pause then).
     const bool silence_next = piece.step + 1 < steps_.size() && steps_[piece.step + 1].kind == SpeakStep::Kind::Silence;

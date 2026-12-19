@@ -43,6 +43,12 @@ if(KOKORO_X64)
   target_link_libraries(kokoro_samples PRIVATE kokoro_common)
   add_subdirectory(g2p_en_test)
 endif()
+# The engine's Speak (src/engine/speak.cpp itself) against a SAPI site and a voice host that are both fakes of the test.
+add_executable(speak_test speak_test/speak_test.cpp "${KOKORO_REPO_ROOT}/src/engine/speak.cpp")
+target_include_directories(speak_test PRIVATE "${KOKORO_REPO_ROOT}/src/engine")
+target_link_libraries(speak_test PRIVATE kokoro_common sapi ole32)
+target_compile_definitions(speak_test PRIVATE "TEST_REPO_ROOT=L\"${KOKORO_REPO_ROOT}\"" DOCTEST_CONFIG_USE_STD_HEADERS
+                           load_user_settings=fake_user_settings log_dir=fake_log_dir)
 # End-to-end through SAPI for both bitnesses; needs `python build.py register-dev` first, so it is not an add_test.
 add_executable(sapi_smoke sapi_smoke/sapi_smoke.cpp)
 target_link_libraries(sapi_smoke PRIVATE kokoro_common sapi ole32 oleaut32)

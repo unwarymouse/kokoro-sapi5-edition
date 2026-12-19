@@ -311,12 +311,22 @@ int wmain(int argc, wchar_t** argv) {
       CHECK(HostClient::spawn_host(loc, &p, e), "second host spawned");
       DWORD code = 99; CHECK(p && wait_exit(p, 10000, &code) && code == 0, "second host exited with 0");
       if (p) CloseHandle(p); }
+    // The same with the product's own backend, which has not loaded ONNX Runtime when it leaves.
+    { HANDLE p = nullptr; std::wstring e; HostLocation real = loc; real.backend.clear();
+      CHECK(HostClient::spawn_host(real, &p, e), "second host (Kokoro backend) spawned");
+      DWORD code = 99; CHECK(p && wait_exit(p, 10000, &code) && code == 0, "second host (Kokoro backend) exited with 0");
+      if (p) CloseHandle(p); }
 
     std::printf("8. a model folder without a voice catalogue fails cleanly\n");
     { HostLocation bad = loc; bad.model_dir = loc.model_dir + L"\\does_not_exist"; bad.pipe_override = loc.pipe_override + L".bad";
       HostClient bc; std::wstring e; const auto r = bc.connect(bad, 20000, [] { return false; }, e);
       std::printf("  result %d: %ls\n", static_cast<int>(r), e.c_str());
-      CHECK(r == HostClient::ConnectResult::HostFailed && !e.empty(), "HostFailed with a message"); }
+      CHECK(r == HostClient::ConnectResult::HostFailed && !e.empty(), "HostFailed with a message");
+      HANDLE p = nullptr; bad.backend.clear(); bad.pipe_override += L"2";
+      CHECK(HostClient::spawn_host(bad, &p, e), "a host without a model spawned (Kokoro backend)");
+      DWORD code = 99; CHECK(p && wait_exit(p, 40000, &code) && code < 16, "it exits with a code of its own, not a crash");
+      std::printf("  exit code %lu\n", code);
+      if (p) CloseHandle(p); }
 
     std::printf("9. idle exit\n");
     { HostLocation idle = loc; idle.pipe_override = loc.pipe_override + L".idle"; idle.idle_seconds = 2;

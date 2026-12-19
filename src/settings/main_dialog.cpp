@@ -282,7 +282,7 @@ INT_PTR MainDialog::forward_to_page(WPARAM wparam, LPARAM lparam) {
 // `with_default_voice` (Apply and OK; Speak leaves it alone) the default Windows voice.
 bool MainDialog::apply(bool with_default_voice) {
     std::vector<std::wstring> errors;
-    bool wrote = false;
+    bool wrote = false, no_default = false;
     std::wstring error;
     if (voice.changed()) {
         if (voice.apply(error)) wrote = true;
@@ -298,11 +298,13 @@ bool MainDialog::apply(bool with_default_voice) {
         if (set_default_voice_to_kokoro(want_default)) {
             default_saved_ = want_default;
             wrote = true;
+            no_default = !want_default && !default_voice_is_set();
         } else {
             errors.push_back(L"The default Windows voice could not be changed.");
         }
     }
     if (!errors.empty()) set_status(join(errors));
+    else if (no_default) set_status(L"Settings saved. Windows now picks a default voice itself, which can still be Kokoro TTS: choose one in Control Panel, Speech.");
     else if (wrote) set_status(L"Settings saved. Programs pick up the new voice with their next sentence.");
     update_apply();
     return errors.empty();

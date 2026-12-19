@@ -188,6 +188,17 @@ TEST_CASE("public API: phonemize, chunks, punctuation, links") {
   for (const auto& c : chunks) CHECK(uni::from_utf8(c).size() <= 510);
 }
 
+TEST_CASE("a lone a is the letter, before a word the article") {
+  EnglishG2P g2p;
+  std::string err;
+  REQUIRE_MESSAGE(g2p.load(g2ptest::misaki_dir(), err), err);
+  const WordFallback none = [](std::string_view, bool) { return std::string(); };
+  CHECK(g2p.phonemize("a", false, none) == "\u02C8A");
+  CHECK(g2p.phonemize("the letter a", false, none).ends_with(" \u02C8A"));
+  CHECK(g2p.phonemize("a, b, c", false, none).starts_with("\u02C8A, "));
+  CHECK(g2p.phonemize("a dog", false, none).starts_with("\u0250 "));
+}
+
 TEST_CASE("thread safety: concurrent phonemize gives identical results") {
   const auto& g = g2ptest::g2p();
   const auto& fb = g2ptest::fake_fallback();

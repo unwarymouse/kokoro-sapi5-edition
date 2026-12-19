@@ -524,6 +524,7 @@ def cmd_test(args):
     run([sys.executable, ROOT / "tools" / "gen_roman_lists.py", "--check"], cwd=ROOT)
     for arch in ARCHES:
         run([BUILD / arch / "tests" / "unit_tests.exe"], cwd=ROOT)
+        run([require_built(BUILD / arch / "tests" / "speak_test.exe")], cwd=ROOT)
     # Every one of them is built with x64 (tests/CMakeLists.txt): a missing one fails the run instead of being skipped.
     # Both read the model folder cmd_build lays out (build/model) and the eSpeak NG data of third_party/espeak-ng.
     require_espeak()

@@ -39,6 +39,10 @@ std::optional<MachineSettings> load_machine_settings(HKEY root = HKEY_LOCAL_MACH
 
 // HKCU\Software\Microsoft\Speech\Voices\DefaultTokenId (not WOW64-redirected, one write serves both).
 bool default_voice_is_kokoro();
-bool set_default_voice_to_kokoro(bool enable);   // enable=false restores nothing: it deletes the value only if it points at KokoroTTS
+// True remembers the default it replaces (PreviousDefaultVoice in kUserSettingsKey). False, while KokoroTTS is the
+// default, puts that one back when its token still exists; else it deletes the value, and SAPI then chooses a voice
+// itself, which may well be KokoroTTS.
+bool set_default_voice_to_kokoro(bool enable);
+bool default_voice_is_set();   // any DefaultTokenId at all
 
 } // namespace kokoro_sapi

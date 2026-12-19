@@ -139,8 +139,22 @@ const
 var
   ResultCode: Integer;
 
+{ Installing into another folder: the host of the old one would hold the user's voice pipe against the new one. Run as
+  the user and not elevated, because an old folder outside Program Files may be writable for anyone. }
+procedure StopHostOfOtherFolder();
+var
+  OldDir: String;
+begin
+  if RegQueryStringValue(HKLM64, 'SOFTWARE\Microsoft\Speech\Voices\Tokens\KokoroTTS', 'InstallDir', OldDir) and (OldDir <> '')
+    and (CompareText(RemoveBackslashUnlessRoot(OldDir), RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) <> 0)
+    and FileExists(AddBackslash(OldDir) + 'bin\KokoroSapiHost.exe') then
+    ExecAsOriginalUser(AddBackslash(OldDir) + 'bin\KokoroSapiHost.exe', '--shutdown-all', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssInstall then   { before the registry section names the new folder }
+    StopHostOfOtherFolder();
   { On an upgrade, stop the running hosts so the host exe and the runtime DLLs can be replaced (it waits for them to
     exit). Once more when everything is in place: a screen reader that speaks with Kokoro TTS while Setup copies starts a
     host again, which loaded the old model, lexicons and catalogue and would serve them until that program exits. Its

@@ -334,3 +334,21 @@ TEST_CASE("LexiconCache follows the file") {
     CHECK(problem.empty());
     DeleteFileW(path.c_str());
 }
+
+TEST_CASE("save_lexicon keeps a file it cannot read as .bak") {
+    const std::wstring path = test_lexicon_path();
+    const std::string broken = "{ \"replacements\": [ , ] }";
+    { std::ofstream out(path, std::ios::binary); out << broken; }
+    std::string err;
+    REQUIRE_MESSAGE(save_lexicon(path, custom_rules(), err), err);
+    std::ifstream in(path + L".bak", std::ios::binary);
+    CHECK(std::string(std::istreambuf_iterator<char>(in), {}) == broken);
+    in.close();
+    TextRules back;
+    CHECK(load_lexicon(path, back, err));
+    CHECK(back == custom_rules());
+    DeleteFileW((path + L".bak").c_str());
+    REQUIRE(save_lexicon(path, custom_rules(), err));
+    CHECK_FALSE(file_exists(path + L".bak"));   // a good file needs no copy
+    DeleteFileW(path.c_str());
+}

@@ -93,3 +93,39 @@ TEST_CASE("machine settings: InstallDir required, DefaultVoice defaults to af_he
     CHECK(m->default_voice == L"af_heart");
     RegDeleteTreeW(HKEY_CURRENT_USER, kToken);
 }
+
+// HKEY_CURRENT_USER is a key of this test's own while it runs: the user's real default voice is never touched.
+TEST_CASE("the default Windows voice: the one before Kokoro TTS comes back") {
+    HKEY hive = nullptr;
+    const wchar_t* kHive = L"Software\\Kokoro TTS Test\\Hive";
+    RegDeleteTreeW(HKEY_CURRENT_USER, kHive);
+    REQUIRE(RegCreateKeyExW(HKEY_CURRENT_USER, kHive, 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, nullptr, &hive, nullptr) == ERROR_SUCCESS);
+    REQUIRE(RegOverridePredefKey(HKEY_CURRENT_USER, hive) == ERROR_SUCCESS);
+    const wchar_t* kVoices = L"Software\\Microsoft\\Speech\\Voices";
+    const auto set = [&](const std::wstring& id) {
+        RegSetKeyValueW(HKEY_CURRENT_USER, kVoices, L"DefaultTokenId", REG_SZ, id.c_str(), static_cast<DWORD>((id.size() + 1) * sizeof(wchar_t)));
+    };
+    const auto get = [&] {
+        wchar_t value[300]{};
+        DWORD size = sizeof value;
+        RegGetValueW(HKEY_CURRENT_USER, kVoices, L"DefaultTokenId", RRF_RT_REG_SZ, nullptr, value, &size);
+        return std::wstring(value);
+    };
+    const std::wstring there = L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft";   // any key that exists
+    set(there);
+    CHECK(set_default_voice_to_kokoro(true));
+    CHECK(default_voice_is_kokoro());
+    CHECK(set_default_voice_to_kokoro(true));   // twice (an update): the first one stays remembered
+    CHECK(set_default_voice_to_kokoro(false));
+    CHECK(get() == there);
+    set(L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Kokoro TTS Test no such voice");
+    CHECK(set_default_voice_to_kokoro(true));
+    CHECK(set_default_voice_to_kokoro(false));
+    CHECK_FALSE(default_voice_is_set());   // that voice is gone
+    set(there);
+    CHECK(set_default_voice_to_kokoro(false));   // not ours: left alone
+    CHECK(get() == there);
+    RegOverridePredefKey(HKEY_CURRENT_USER, nullptr);
+    RegCloseKey(hive);
+    RegDeleteTreeW(HKEY_CURRENT_USER, kHive);
+}

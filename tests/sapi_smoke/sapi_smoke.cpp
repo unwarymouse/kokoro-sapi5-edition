@@ -367,20 +367,14 @@ int part2() {
         for (const ULONGLONG at : word_at) std::printf(" %llu", at);
         std::printf(", bookmarks %d (%ls) at %llu, end at %llu\n", marks, mark_name.c_str(), mark_at, end_at);
         CHECK(started && mark_ended, "end of stream arrived");
-        // The user's QuickStart may cut this sentence (level 2 does): the pieces of the same text without the bookmark.
-        std::vector<kokoro_sapi::PlanItem> mark_plan(1);
-        mark_plan[0].text = L"One two three four, five six seven eight.";
-        mark_plan[0].src_length = static_cast<ULONG>(mark_plan[0].text.size());
-        const int mark_pieces = static_cast<int>(kokoro_sapi::build_steps(
-            mark_plan, 200, kokoro_sapi::quick_start_cut(kokoro_sapi::load_user_settings().quick_start, "en-US")).size());
-        CHECK(mark_sentences == mark_pieces, "the bookmark does not split the sentence: as many sentence events as without it");
+        CHECK(mark_sentences == 1, "one sentence event: the bookmark does not split the sentence");
         CHECK(word_at.size() == 8 && std::is_sorted(word_at.begin(), word_at.end()), "eight word events, offsets never decrease");
         CHECK(marks == 1 && mark_name == L"1" && mark_at > 0 && mark_at < end_at, "one bookmark event, inside the sentence's audio");
         CHECK(word_at.size() == 8 && marks == 1 && mark_at == word_at[4], "the bookmark fires with the fifth word");
     }
 
     // QuickStart (spec 3.4b C): a Speak's first sentence is spoken as the pieces build_steps cuts it into for the
-    // stored level (the first after its first clause here). One sentence event per piece (one when QuickStart is off),
+    // stored level (the first after its first clause here). One sentence event, however many pieces,
     // and the words of all pieces in order: twelve events whose offsets rise across the cuts.
     std::printf("  a first sentence cut at its first clause (plays on the default device)\n");
     {
@@ -409,11 +403,11 @@ int part2() {
         }
         SPVOICESTATUS status{};
         const bool spoke = started && cut_ended && SUCCEEDED(cut_voice->GetStatus(&status, nullptr)) && SUCCEEDED(status.hrLastResult);
-        std::printf("  QuickStart %d: sentences %d (expected %d), words %zu at", quick_start, cut_sentences, expected_pieces, word_at.size());
+        std::printf("  QuickStart %d: sentences %d (pieces %d), words %zu at", quick_start, cut_sentences, expected_pieces, word_at.size());
         for (const ULONGLONG at : word_at) std::printf(" %llu", at);
         std::printf(", ended %d, last result 0x%08lX\n", cut_ended ? 1 : 0, static_cast<unsigned long>(status.hrLastResult));
         CHECK(spoke, "the speak succeeded and its stream ended");
-        CHECK(cut_sentences == expected_pieces, "one sentence event per piece build_steps cuts the sentence into");
+        CHECK(cut_sentences == 1, "one sentence event for the sentence, however many pieces it is cut into");
         CHECK(word_at.size() == 12 && std::adjacent_find(word_at.begin(), word_at.end(),
                                                           [](ULONGLONG a, ULONGLONG b) { return b <= a; }) == word_at.end(),
               "twelve word events, offsets rising");

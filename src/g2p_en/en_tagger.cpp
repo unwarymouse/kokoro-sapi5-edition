@@ -213,6 +213,10 @@ void context_rules(std::vector<SpacyToken>& toks, const std::vector<std::u32stri
       else t.tag = "IN";
       continue;
     }
+    if (w == U"a") {   // nothing follows for the article to belong to: the letter ("the letter a", "a, b, c", "vitamin A.")
+      if (nk >= sn || ntag == "." || ntag == "," || ntag == "-RRB-") t.tag = "NN";
+      continue;
+    }
     if (w == U"by") {
       if (next_is_end) t.tag = "RB";
       continue;

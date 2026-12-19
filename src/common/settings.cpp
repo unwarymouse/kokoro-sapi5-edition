@@ -10,6 +10,7 @@ namespace {
 constexpr wchar_t kSpeechVoicesKey[] = L"Software\\Microsoft\\Speech\\Voices";
 constexpr wchar_t kDefaultTokenValue[] = L"DefaultTokenId";
 constexpr wchar_t kKokoroTokenId[] = L"HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Speech\\Voices\\Tokens\\KokoroTTS";
+constexpr wchar_t kPreviousDefaultValue[] = L"PreviousDefaultVoice";   // in kUserSettingsKey: a DefaultTokenId
 
 struct RegKey {
     HKEY h = nullptr;
@@ -44,6 +45,20 @@ std::optional<DWORD> read_dword(HKEY key, const wchar_t* name) {
 bool write_sz(HKEY key, const wchar_t* name, const std::wstring& value) {
     return RegSetValueExW(key, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
                           static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
+}
+
+// True when the key a token id names ("HKEY_LOCAL_MACHINE\\SOFTWARE\\...") exists, in either registry view.
+bool token_exists(const std::wstring& id) {
+    const size_t slash = id.find(L'\\');
+    if (slash == std::wstring::npos) return false;
+    const std::wstring root = id.substr(0, slash);
+    const HKEY hive = root == L"HKEY_LOCAL_MACHINE" ? HKEY_LOCAL_MACHINE : root == L"HKEY_CURRENT_USER" ? HKEY_CURRENT_USER : nullptr;
+    if (!hive) return false;
+    for (const REGSAM view : {KEY_WOW64_64KEY, KEY_WOW64_32KEY}) {
+        RegKey key;
+        if (RegOpenKeyExW(hive, id.c_str() + slash + 1, 0, KEY_QUERY_VALUE | view, &key.h) == ERROR_SUCCESS) return true;
+    }
+    return false;
 }
 
 bool write_dword(HKEY key, const wchar_t* name, DWORD value) {
@@ -106,14 +121,32 @@ bool default_voice_is_kokoro() {
 
 bool set_default_voice_to_kokoro(bool enable) {
     if (enable) {
+        if (default_voice_is_kokoro()) return true;   // and what was the default before it stays remembered
         RegKey key;
-        if (RegCreateKeyExW(HKEY_CURRENT_USER, kSpeechVoicesKey, 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, nullptr, &key.h, nullptr) != ERROR_SUCCESS)
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, kSpeechVoicesKey, 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &key.h, nullptr) != ERROR_SUCCESS)
             return false;
+        RegKey own;
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, kUserSettingsKey, 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_SET_VALUE, nullptr, &own.h, nullptr) == ERROR_SUCCESS)
+            write_sz(own.h, kPreviousDefaultValue, read_sz(key.h, kDefaultTokenValue).value_or(L""));
         return write_sz(key.h, kDefaultTokenValue, kKokoroTokenId);
     }
     if (!default_voice_is_kokoro()) return true;   // another voice (or none) is the default: leave it alone
+    {
+        RegKey own, key;
+        std::wstring previous;
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, kUserSettingsKey, 0, KEY_QUERY_VALUE, &own.h) == ERROR_SUCCESS)
+            previous = read_sz(own.h, kPreviousDefaultValue).value_or(L"");
+        if (token_exists(previous) && RegOpenKeyExW(HKEY_CURRENT_USER, kSpeechVoicesKey, 0, KEY_SET_VALUE, &key.h) == ERROR_SUCCESS)
+            return write_sz(key.h, kDefaultTokenValue, previous);
+    }
     const LSTATUS st = RegDeleteKeyValueW(HKEY_CURRENT_USER, kSpeechVoicesKey, kDefaultTokenValue);
     return st == ERROR_SUCCESS || st == ERROR_FILE_NOT_FOUND;
+}
+
+bool default_voice_is_set() {
+    RegKey key;
+    return RegOpenKeyExW(HKEY_CURRENT_USER, kSpeechVoicesKey, 0, KEY_QUERY_VALUE, &key.h) == ERROR_SUCCESS &&
+           read_sz(key.h, kDefaultTokenValue).has_value();
 }
 
 } // namespace kokoro_sapi

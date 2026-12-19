@@ -27,7 +27,7 @@ You need:
 
 Nothing else has to be installed first.
 
-1. Download `KokoroTTS-Setup-1.0.0.exe`.
+1. Download `KokoroTTS-Setup-1.0.1.exe`.
 2. Run it. When Windows asks whether the app may make changes to your device, answer Yes: the voice is
    installed for everyone who uses the computer.
 3. Click Next on each page. On the licence page, choose "I accept the agreement" first. The suggested folder,
@@ -269,8 +269,9 @@ longer on a slower one or from a slow disk.
 
 **"Another program answered on the voice pipe."** Kokoro TTS reaches its voice host through a named pipe that
 belongs to your Windows account and admits only that account, administrators and the system, and it talks only
-to its own `KokoroSapiHost.exe`. This message means another program has taken the pipe's name. Restarting
-Windows clears it.
+to its own `KokoroSapiHost.exe`. This message means another program has taken the pipe's name, and says which.
+If that is a `KokoroSapiHost.exe` in another folder, Kokoro TTS was installed there before: close the programs
+that were speaking with it and try again after about ten seconds. Otherwise restart Windows.
 
 **The number of processor threads.** `Threads`, a DWORD value under `HKEY_CURRENT_USER\Software\Kokoro
 TTS\SAPI` that nothing in Kokoro TTS writes, sets how many threads the voice host uses, 1 to 64; absent or 0

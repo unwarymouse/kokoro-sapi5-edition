@@ -221,6 +221,12 @@ bool save_lexicon(const std::wstring& path, const TextRules& rules, std::string&
             error = "cannot write " + to_utf8(tmp);
             return false;
         }
+        // A file that cannot be read as rules (a comma too many after an edit by hand) still holds the user's
+        // replacements, and these rules do not have them: it is kept as lexicon.json.bak.
+        TextRules unused;
+        std::string problem;
+        bool opened = false;
+        if (!load_rules(path, unused, problem, opened) && opened) replace_file(path, path + L".bak");
         if (!replace_file(tmp, path)) {
             const DWORD code = GetLastError();
             DeleteFileW(tmp.c_str());

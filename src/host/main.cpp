@@ -186,11 +186,25 @@ bool is_host_pipe(const std::wstring& name) {
     return i > sid + 2 && i == name.size() && name.compare(sid, 2, L"S-") == 0;
 }
 
+// Setup runs elevated, but Windows still refuses an administrator another user's process (its image cannot be read, and
+// stop_host_on leaves it alone) until the debug privilege they hold is switched on. Without it (not elevated): no change.
+void enable_debug_privilege() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES, &token)) return;
+    TOKEN_PRIVILEGES tp{};
+    tp.PrivilegeCount = 1;
+    tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+    if (LookupPrivilegeValueW(nullptr, SE_DEBUG_NAME, &tp.Privileges[0].Luid))
+        AdjustTokenPrivileges(token, FALSE, &tp, 0, nullptr, nullptr);
+    CloseHandle(token);
+}
+
 // Every running host, whichever account started it and in whichever session: the pipes named like a host's whose
 // server runs this exe. Setup and the uninstaller run elevated and the pipes admit the Administrators, so the hosts of
 // other accounts (SYSTEM's, for NVDA on the secure desktop) stop as well. However many pipes match, the opens share one
 // kOpenMs budget and the exits one kExitWaitMs wait.
 void shutdown_all() {
+    enable_debug_privilege();
     std::vector<std::wstring> pipes;   // all found first: every shutdown changes the list of pipes
     WIN32_FIND_DATAW found{};
     const HANDLE find = FindFirstFileW(L"\\\\.\\pipe\\*", &found);

@@ -40,7 +40,8 @@ public:
     // Connects to the host's pipe, starting KokoroSapiHost.exe when nothing listens, then performs the
     // HELLO handshake; a host whose HELLO_OK has another protocol version or sample rate fails (HostFailed). The reads (the HELLO_OK) poll should_abort every 10 ms; connect itself checks it between steps of
     // 50 ms while the host starts or the pipe is busy. HostFailed carries the host's message in `error`. The
-    // process at the other end must run where.host_exe (is_image_of); anything else gets no HELLO and the connect fails
+    // process at the other end must run where.host_exe (is_image_of) and its pipe belong to this user, the
+    // Administrators or SYSTEM; anything else gets no HELLO and the connect fails
     // with "another program answered on the voice pipe (process <id>, <image>)". The pipe is opened for identification
     // only (SECURITY_SQOS_PRESENT). Without this process's user SID there is no pipe name: HostFailed, "cannot determine
     // the current user".

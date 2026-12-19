@@ -1,4 +1,6 @@
 #include "host_client.h"
+#include <aclapi.h>
+#include <sddl.h>
 #include <algorithm>
 #include "paths.h"
 #include "utf.h"
@@ -77,13 +79,31 @@ PipeServer pipe_server(HANDLE pipe) {
     return who;
 }
 
+// True when this account, the Administrators (who own what an elevated program creates) or SYSTEM own the pipe. The
+// image alone does not say whose host it is: another user can start the real host exe and take it over, as it is their
+// own process, and have it answer on this user's pipe name.
+bool owned_by_us(HANDLE pipe) {
+    PSID owner = nullptr;
+    PSECURITY_DESCRIPTOR sd = nullptr;
+    if (GetSecurityInfo(pipe, SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION, &owner, nullptr, nullptr, nullptr, &sd) != ERROR_SUCCESS)
+        return false;
+    bool ours = IsWellKnownSid(owner, WinBuiltinAdministratorsSid) || IsWellKnownSid(owner, WinLocalSystemSid);
+    LPWSTR sid = nullptr;
+    if (!ours && ConvertSidToStringSidW(owner, &sid)) {
+        ours = same_text(sid, current_user_sid());
+        LocalFree(sid);
+    }
+    LocalFree(sd);
+    return ours;
+}
+
 // Who answered on the voice's pipe, checked before anything is sent: the host, a host that left meanwhile (an idle exit
 // racing this connect: its end of the pipe is closed), or another program that took the name first. That one gets no
 // HELLO and no text, and cannot act as this client either (the pipe is opened for identification only).
 enum class Answer { Host, Gone, Other };
 Answer who_answered(HANDLE pipe, const std::wstring& host_exe, PipeServer& server) {
     server = pipe_server(pipe);
-    if (is_image_of(server.image, host_exe)) return Answer::Host;
+    if (is_image_of(server.image, host_exe) && owned_by_us(pipe)) return Answer::Host;
     DWORD available = 0;
     if (!PeekNamedPipe(pipe, nullptr, 0, nullptr, &available, nullptr)) {
         const DWORD err = GetLastError();
