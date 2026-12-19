@@ -12,17 +12,18 @@ namespace kokoro_sapi {
 struct PlanItem {
     enum class Kind { Text, Silence, Bookmark } kind = Kind::Text;
     std::wstring text;        // Text: what to synthesize (SpellOut: characters separated by ", " ); Bookmark: the name
-    ULONG src_offset = 0;     // Text: ulTextSrcOffset of the fragment
-    ULONG src_length = 0;     // Text: ulTextLen of the fragment
+    ULONG src_offset = 0;     // Text: ulTextSrcOffset of the fragment (of its part, for a long SpellOut)
+    ULONG src_length = 0;     // Text: ulTextLen of the fragment (likewise)
     int rate_adj = 0;         // Text: State.RateAdj
     ULONG volume = 100;       // Text: State.Volume (0..100)
-    bool spell_out = false;   // Text: no word events, one piece
+    bool spell_out = false;   // Text: no word events, a piece of its own
     ULONG silence_ms = 0;     // Silence
 };
 
 // Flattens the fragment list: Speak/Pronounce/Section -> Text (empty text dropped), SpellOut -> Text with
-// spell_out, Silence -> Silence(SilenceMSecs), Bookmark -> Bookmark, ParseUnknownTag -> dropped.
-std::vector<PlanItem> plan_fragments(const SPVTEXTFRAG* frags);
+// spell_out, Silence -> Silence(SilenceMSecs), Bookmark -> Bookmark, ParseUnknownTag -> dropped. A SpellOut heavier
+// than max_spell_weight as spelled becomes several items, each with its own stretch of the fragment.
+std::vector<PlanItem> plan_fragments(const SPVTEXTFRAG* frags, size_t max_spell_weight = 200);
 bool plan_has_speech(const std::vector<PlanItem>& plan);   // any Text with a non-whitespace character, or any Silence
 
 // A bookmark inside a step. Piece: char_offset is a position in text (0..length), and the event goes at the matching
@@ -109,6 +110,8 @@ SourceRange source_range(const SpeakStep& piece, size_t char_offset, size_t leng
 // long by the end of its first piece is skipped in both pieces. Any other
 // piece, and every Speak, starts with a fresh RunState.
 // `language`: the voice's (BCP-47), for apply_text_rules.
+// For an English voice a spelled-out piece names its letters and currency signs so that the English G2P reads them as
+// such: "a" as "a." (else the article "uh"), "$" as "dollar" (likewise the pound and euro signs).
 std::vector<std::wstring> spoken_texts(const std::vector<SpeakStep>& steps, const TextRules& rules, bool english_voice,
                                        const BiasDictionary* bias = nullptr, std::string_view language = {});
 

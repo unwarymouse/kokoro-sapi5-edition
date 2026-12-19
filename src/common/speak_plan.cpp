@@ -10,20 +10,36 @@ namespace kokoro_sapi {
 
 namespace {
 // <spell>: every character but whitespace, joined with ", " so the voice says each one on its own. A surrogate
-// pair stays one character.
-std::wstring spelled(const std::wstring& text) {
-    std::wstring out;
+// pair stays one character. In parts of at most max_weight (the separators included): nothing cuts them further, and
+// the voice synthesizes a part whole before it is heard. offset, length: the stretch of `text` a part covers; the
+// parts cover all of it.
+struct SpelledPart { std::wstring text; size_t offset, length; };
+std::vector<SpelledPart> spelled(const std::wstring& text, size_t max_weight) {
+    std::vector<SpelledPart> parts;
+    size_t weight = 0;
     for (size_t i = 0; i < text.size(); ++i) {
         if (std::iswspace(text[i])) continue;
-        if (!out.empty()) out += L", ";
-        out += text[i];
-        if (is_high_surrogate(text[i]) && i + 1 < text.size() && is_low_surrogate(text[i + 1])) out += text[++i];
+        const bool pair = is_high_surrogate(text[i]) && i + 1 < text.size() && is_low_surrogate(text[i + 1]);
+        const std::wstring_view c = std::wstring_view(text).substr(i, pair ? 2 : 1);
+        const size_t more = text_weight(c) + 2;   // with its ", "
+        if (parts.empty()) {
+            parts.push_back({std::wstring(c), 0, text.size()});
+            weight = more;
+        } else if (weight + more > max_weight) {
+            parts.back().length = i - parts.back().offset;
+            parts.push_back({std::wstring(c), i, text.size() - i});
+            weight = more;
+        } else {
+            parts.back().text.append(L", ").append(c);
+            weight += more;
+        }
+        if (pair) ++i;
     }
-    return out;
+    return parts;
 }
 } // namespace
 
-std::vector<PlanItem> plan_fragments(const SPVTEXTFRAG* frags) {
+std::vector<PlanItem> plan_fragments(const SPVTEXTFRAG* frags, size_t max_spell_weight) {
     std::vector<PlanItem> plan;
     for (const SPVTEXTFRAG* f = frags; f; f = f->pNext) {
         PlanItem item;
@@ -31,16 +47,23 @@ std::vector<PlanItem> plan_fragments(const SPVTEXTFRAG* frags) {
         const SPVACTIONS action = f->State.eAction;
         if (action == SPVA_Speak || action == SPVA_Pronounce || action == SPVA_Section || action == SPVA_SpellOut) {
             // Pronounce: its SAPI phoneme ids are ignored, the enclosed text is spoken.
-            if (action == SPVA_SpellOut) {
-                item.text = spelled(item.text);
-                item.spell_out = true;
-            }
             if (item.text.empty()) continue;
             item.kind = PlanItem::Kind::Text;
             item.src_offset = f->ulTextSrcOffset;
             item.src_length = f->ulTextLen;
             item.rate_adj = static_cast<int>(f->State.RateAdj);
             item.volume = std::min<ULONG>(f->State.Volume, 100);
+            if (action == SPVA_SpellOut) {
+                item.spell_out = true;
+                for (SpelledPart& part : spelled(item.text, max_spell_weight)) {
+                    PlanItem piece = item;
+                    piece.text = std::move(part.text);
+                    piece.src_offset = f->ulTextSrcOffset + static_cast<ULONG>(part.offset);
+                    piece.src_length = static_cast<ULONG>(part.length);
+                    plan.push_back(std::move(piece));
+                }
+                continue;
+            }
         } else if (action == SPVA_Silence) {
             item.kind = PlanItem::Kind::Silence;
             item.text.clear();
@@ -355,6 +378,26 @@ bool continues(const SpeakStep& before, const SpeakStep& step) {
            !before.sentence_end &&
            before.rate_adj == step.rate_adj && before.volume == step.volume && before.src_offset + before.src_length == step.src_offset;
 }
+
+// A spelled-out text ("c, a, t") as Kokoro's English G2P reads it character by character: alone before a comma or at
+// the end, "a" is the article to it ("uh"; "a." is the letter), and a currency sign is nothing but a unit for every
+// number after it ("$, 5, 2": "five dollars, two dollars").
+std::wstring english_spelling(const std::wstring& text) {
+    std::wstring out;
+    for (size_t at = 0; at < text.size();) {
+        const size_t end = std::min(text.find(L", ", at + 1), text.size());   // at + 1: the character may be a comma
+        const std::wstring_view c = std::wstring_view(text).substr(at, end - at);
+        if (c == L"a" || c == L"A") out.append(c).append(L".");
+        else if (c == L"$") out += L"dollar";
+        else if (c == L"\u00A3") out += L"pound";
+        else if (c == L"\u20AC") out += L"euro";
+        else out += c;
+        if (end == text.size()) break;
+        out += L", ";
+        at = end + 2;
+    }
+    return out;
+}
 } // namespace
 
 std::vector<std::wstring> spoken_texts(const std::vector<SpeakStep>& steps, const TextRules& rules, bool english_voice,
@@ -365,6 +408,7 @@ std::vector<std::wstring> spoken_texts(const std::vector<SpeakStep>& steps, cons
         if (steps[i].kind != SpeakStep::Kind::Piece) continue;
         if (i == 0 || !continues(steps[i - 1], steps[i])) run = RunState{};
         said[i] = apply_text_rules(steps[i].text, rules, english_voice, &run, bias, language);
+        if (steps[i].spell_out && english_voice) said[i] = english_spelling(said[i]);
     }
     return said;
 }

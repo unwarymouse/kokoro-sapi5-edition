@@ -27,6 +27,31 @@ TEST_CASE("speak, silence, bookmark and spell-out fragments") {
     CHECK(plan_has_speech(plan));
 }
 
+TEST_CASE("a long spell-out fragment becomes parts of at most 200, each with its own stretch of the text") {
+    const std::wstring text = std::wstring(100, L'b') + L"  " + std::wstring(50, L'c') + L" \U0001F602 ";
+    SPVTEXTFRAG f = frag(SPVA_SpellOut, text.c_str(), 7);
+    f.State.RateAdj = 2; f.State.Volume = 60;
+    const auto plan = plan_fragments(&f);
+    REQUIRE(plan.size() == 3);   // a letter and its ", " weigh 3: 66 to a part
+    size_t letters = 0;
+    ULONG next = 7;
+    for (const PlanItem& p : plan) {
+        CHECK(p.spell_out); CHECK(p.rate_adj == 2); CHECK(p.volume == 60);
+        CHECK(text_weight(p.text) <= 200);
+        CHECK(p.src_offset == next);
+        next = p.src_offset + p.src_length;
+        for (const wchar_t c : p.text) letters += c == L'b' || c == L'c';
+    }
+    CHECK(letters == 150);
+    CHECK(next == 7 + text.size());
+    CHECK(plan[0].src_length == 66);
+    CHECK(plan[2].text.ends_with(L", \U0001F602"));
+    // One sentence for a skip, whatever the number of parts.
+    for (const SpeakStep& s : build_steps(plan)) { CHECK(s.spell_out); CHECK_FALSE(s.sentence_end); }
+    SPVTEXTFRAG blank = frag(SPVA_SpellOut, L"  ", 0);
+    CHECK(plan_fragments(&blank).empty());
+}
+
 TEST_CASE("empty, whitespace and unknown-tag fragments carry no speech") {
     SPVTEXTFRAG e = frag(SPVA_Speak, L"", 0);
     CHECK(plan_fragments(&e).empty());
@@ -370,6 +395,21 @@ TEST_CASE("spoken_texts: a letter run and a long word cut into pieces go on from
     const auto halves_said = spoken_texts(halves, TextRules{}, true);
     CHECK(halves_said[0] == L"abcdefghijklmno");   // 15 and 15: no word of 30
     CHECK(halves_said[2] == L"pqrstuvwxyzabcd");
+}
+
+// Kokoro's English G2P reads "a" before a comma or at the end as the article ("uh") and takes a currency sign as the
+// unit of every number after it.
+TEST_CASE("spoken_texts: a spelled-out piece says the letter A and currency signs, for an English voice") {
+    const auto say = [](const wchar_t* text, bool english) {
+        SPVTEXTFRAG f = frag(SPVA_SpellOut, text, 0);
+        return spoken_texts(build_steps(plan_fragments(&f)), TextRules{}, english).at(0);
+    };
+    CHECK(say(L"a", true) == L"a.");
+    CHECK(say(L"cAt", true) == L"c, A., t");
+    CHECK(say(L"$5\u20AC", true) == L"dollar, 5, euro");
+    CHECK(say(L",a,", true) == L",, a., ,");
+    CHECK(say(L"cat$", false) == L"c, a, t, $");
+    CHECK(spoken_texts(build_steps({text_item(L"a", 0)}), TextRules{}, true).at(0) == L"a");   // not spelled out
 }
 
 TEST_CASE("build_steps: the early cut applies to a Speak's first piece only") {

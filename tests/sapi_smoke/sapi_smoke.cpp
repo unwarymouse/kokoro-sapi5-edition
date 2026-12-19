@@ -20,6 +20,7 @@
 #include <vector>
 #include "lexicon.h"
 #include "paths.h"
+#include "rate_map.h"
 #include "settings.h"
 #include "speak_plan.h"
 
@@ -298,8 +299,14 @@ int part2() {
     voice->SetRate(-5); WavInfo slow{}; CHECK(speak_to_wav(voice, text, base + L"_slow.wav", slow), "rate -5 spoken");
     voice->SetRate(0);
     std::printf("  fast %.2f s, normal %.2f s, slow %.2f s\n", fast.seconds, a.seconds, slow.seconds);
-    CHECK(fast.seconds < a.seconds * 0.8, "rate +5 is clearly shorter");
-    CHECK(slow.seconds > a.seconds * 1.25, "rate -5 is clearly longer");
+    // The rate multiplies the user's own Speed, and the product stops at 0.5x and 2x: near an end of that there is
+    // little or no difference left to hear.
+    const int speed = kokoro_sapi::load_user_settings().speed;
+    const float normal_speed = kokoro_sapi::kokoro_speed(speed, 0);
+    if (kokoro_sapi::kokoro_speed(speed, 5) >= 1.5f * normal_speed) CHECK(fast.seconds < a.seconds * 0.8, "rate +5 is clearly shorter");
+    else std::printf("  skip rate +5 is clearly shorter (the user's Speed is %d)\n", speed);
+    if (kokoro_sapi::kokoro_speed(speed, -5) * 1.5f <= normal_speed) CHECK(slow.seconds > a.seconds * 1.25, "rate -5 is clearly longer");
+    else std::printf("  skip rate -5 is clearly longer (the user's Speed is %d)\n", speed);
 
     voice->SetVolume(50); WavInfo half{}; CHECK(speak_to_wav(voice, text, base + L"_half.wav", half), "volume 50 spoken");
     voice->SetVolume(100);
@@ -360,7 +367,13 @@ int part2() {
         for (const ULONGLONG at : word_at) std::printf(" %llu", at);
         std::printf(", bookmarks %d (%ls) at %llu, end at %llu\n", marks, mark_name.c_str(), mark_at, end_at);
         CHECK(started && mark_ended, "end of stream arrived");
-        CHECK(mark_sentences == 1, "one sentence event: the bookmark does not split the sentence");
+        // The user's QuickStart may cut this sentence (level 2 does): the pieces of the same text without the bookmark.
+        std::vector<kokoro_sapi::PlanItem> mark_plan(1);
+        mark_plan[0].text = L"One two three four, five six seven eight.";
+        mark_plan[0].src_length = static_cast<ULONG>(mark_plan[0].text.size());
+        const int mark_pieces = static_cast<int>(kokoro_sapi::build_steps(
+            mark_plan, 200, kokoro_sapi::quick_start_cut(kokoro_sapi::load_user_settings().quick_start, "en-US")).size());
+        CHECK(mark_sentences == mark_pieces, "the bookmark does not split the sentence: as many sentence events as without it");
         CHECK(word_at.size() == 8 && std::is_sorted(word_at.begin(), word_at.end()), "eight word events, offsets never decrease");
         CHECK(marks == 1 && mark_name == L"1" && mark_at > 0 && mark_at < end_at, "one bookmark event, inside the sentence's audio");
         CHECK(word_at.size() == 8 && marks == 1 && mark_at == word_at[4], "the bookmark fires with the fifth word");
