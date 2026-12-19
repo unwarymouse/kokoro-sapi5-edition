@@ -345,6 +345,33 @@ int wmain(int argc, wchar_t** argv) {
       CHECK(exited && after + 500 >= idle.idle_seconds * 1000ull, "not before its idle time");
       if (p) CloseHandle(p); }
 
+    std::printf("9b. a host killed in the middle of a synthesis: the client that lost it connects again at once\n");
+    { // A dying host closes its pipe instances one by one, so the client may still reach another one of them.
+      constexpr int kRounds = 60;
+      HostLocation dying = loc; dying.pipe_override = loc.pipe_override + L".dying";
+      int reconnected = 0; std::wstring e;
+      for (int round = 0; round < kRounds; ++round) {
+          HostClient victim, others[6];
+          if (victim.connect(dying, 30000, [] { return false; }, e) != HostClient::ConnectResult::Ok) break;
+          for (HostClient& o : others) o.connect(dying, 30000, [] { return false; }, e);
+          const HANDLE probe = CreateFileW(dying.pipe_override.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+          ULONG pid = 0;
+          if (probe != INVALID_HANDLE_VALUE) { GetNamedPipeServerProcessId(probe, &pid); CloseHandle(probe); }
+          const HANDLE host = pid ? OpenProcess(PROCESS_TERMINATE, FALSE, pid) : nullptr;   // this test's own: its pipe is private
+          SynthRequest r; r.request_id = victim.next_request_id(); r.text = std::string(2000, 'a'); r.voice_id = kVoice;
+          victim.send_synth(r);
+          Sleep(static_cast<DWORD>(round % 20));
+          if (host) { TerminateProcess(host, 9); CloseHandle(host); }
+          Frame f;
+          while (host && victim.read(f, 5000) == PipeStream::ReadStatus::Ok) {}
+          if (host && victim.connect(dying, 30000, [] { return false; }, e) == HostClient::ConnectResult::Ok) ++reconnected;
+          else std::printf("  round %d: %ls\n", round, e.c_str());
+      }
+      std::printf("  %d of %d\n", reconnected, kRounds);
+      CHECK(reconnected == kRounds, "every time a new host answered");
+      HostClient last; CHECK(last.connect(dying, 30000, [] { return false; }, e) == HostClient::ConnectResult::Ok && last.send_shutdown(), "and that one is shut down");
+      Frame f; last.read(f, 5000); }
+
     std::printf("10. a client that stops reading holds up nobody else\n");
     { HostClient a, b; std::wstring e;
       const bool both = a.connect(loc, 30000, [] { return false; }, e) == HostClient::ConnectResult::Ok &&

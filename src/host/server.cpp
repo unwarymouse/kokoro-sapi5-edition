@@ -170,7 +170,6 @@ int Server::run() {
         }
         auto conn = std::make_shared<Connection>(listening_, log_);
         ++connections_;
-        last_activity_ = GetTickCount64();
         DWORD create_error = ERROR_SUCCESS;
         listening_ = create_pipe_instance(opts_.pipe_name, false, &create_error);
         sessions_.push_back(Session{conn, std::thread(&Server::serve, this, conn)});
@@ -229,9 +228,11 @@ bool Server::idle_expired() {
 
 void Server::serve(std::shared_ptr<Connection> conn) {
     conn->writer = std::thread(&Connection::write_loop, conn.get());   // joined by finish() below
+    bool served = false;   // it sent something: a client that refuses this host (another install's) leaves without a byte
     for (bool open = true; open;) {
         proto::Frame f;
         if (conn->stream.read_frame(f, INFINITE) != PipeStream::ReadStatus::Ok) break;
+        served = true;
         switch (f.type) {
         case MsgType::Hello:
             open = answer_hello(*conn, f.payload);
@@ -263,7 +264,9 @@ void Server::serve(std::shared_ptr<Connection> conn) {
     conn->closed = true;   // no new frames from here on, and the worker drops this client's synthesis
     cancel_jobs_of(conn.get(), 0);
     conn->finish();        // what is already queued (a refused HELLO's ERROR) may still leave, briefly
-    last_activity_ = GetTickCount64();   // before the count drops: idle_expired must never see 0 with an old time
+    // Before the count drops: idle_expired must never see 0 with an old time. Not for a client that refused this host:
+    // its retries would keep a superseded host, and with it their own failure, alive.
+    if (served) last_activity_ = GetTickCount64();
     --connections_;
     conn->finished = true;
 }
