@@ -908,3 +908,13 @@ TEST_CASE("symbol repeats: a + run after an operand the piece before ended in is
     apply_text_rules(L"C", rules, true, &run);
     CHECK_FALSE(run.operand);                                          // the rule off carries nothing
 }
+
+TEST_CASE("no whole word starts after a mark on a letter") {
+    // Hindi: a vowel sign is a mark, no letter ("shikar" holds "kar"); Latin: the letter and its accent, decomposed.
+    CHECK(apply_replacements(L"\u0936\u093F\u0915\u0930 \u0915\u0930", {{L"\u0915\u0930", L"x", true}}) == L"\u0936\u093F\u0915\u0930 x");
+    CHECK(apply_replacements(L"nai\u0308ve ve", {{L"ve", L"x", true}}) == L"nai\u0308ve x");
+    CHECK(apply_censor(L"Zoe\u0308fag fag", {L"fag"}, L"bleep") == L"Zoe\u0308fag bleep");
+    // A mark on a symbol is no word: U+2764 U+FE0F, the red heart.
+    CHECK(apply_replacements(L"\u2764\uFE0Fve", {{L"ve", L"x", true}}) == L"\u2764\uFE0Fx");
+    CHECK(apply_replacements(L"nai\u0308ve", {{L"ve", L"x", false}}) == L"nai\u0308x");   // not a whole-word rule
+}

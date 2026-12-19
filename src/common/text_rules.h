@@ -56,6 +56,10 @@ struct RunState {
 // here and in the normalization bias (bias.h).
 bool is_letter_or_digit(wchar_t c);
 
+// Whether text[i, ...) goes on with a word: a letter or a digit right before it, the combining marks on that letter looked
+// through (the vowel signs of Hindi, decomposed accents). No whole word starts there.
+bool inside_word(std::wstring_view text, size_t i);
+
 // Common English swear words with their usual forms (plurals, -ing, -in) and slurs, lower case; words that are as often
 // ordinary (prick, chink, spic, pussy) are not in it.
 const std::vector<std::wstring>& default_censor_words();
@@ -181,7 +185,7 @@ std::wstring skip_long_words(std::wstring_view text, size_t limit, RunState* run
 // One left-to-right pass over the text: at each position the first rule (longest `from` first, equal lengths in list
 // order) whose `from` matches there, compared on CharUpperBuffW copies, is replaced by its `to` as written, and the
 // pass goes on after the matched text (each source span once; the output is not searched again). A whole-word rule
-// matches only where neither neighbour in the original text is a letter or digit. Rules with an empty `from` are
+// matches only where neither neighbour in the original text is a letter or digit, or a mark on one. Rules with an empty `from` are
 // ignored.
 std::wstring apply_replacements(std::wstring_view text, const std::vector<Replacement>& rules);  // longest `from` first, case-insensitive
 // The same pass with every (non-empty) word as a whole-word rule whose replacement is `replacement`.

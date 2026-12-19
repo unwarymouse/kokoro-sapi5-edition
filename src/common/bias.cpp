@@ -74,8 +74,10 @@ bool is_unit_space(wchar_t c) { return c == L' ' || c == 0x00A0 || c == 0x2009 |
 
 // ---- the file ----
 
-// The whole file. Shared for writing and deleting too, so an upgrade can replace it while the engine reads it.
-bool read_all(const std::wstring& path, std::string& bytes, std::string& error) {
+// The whole file. Shared for writing and deleting too, so an upgrade can replace it while the engine reads it. `opened`:
+// false when it could not be read (another program holds it), which may pass without the file changing.
+bool read_all(const std::wstring& path, std::string& bytes, std::string& error, bool& opened) {
+    opened = false;
     const HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                                     OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) {
@@ -87,6 +89,7 @@ bool read_all(const std::wstring& path, std::string& bytes, std::string& error) 
     LARGE_INTEGER size{};
     if (!GetFileSizeEx(file, &size) || size.QuadPart > kMaxBiasBytes) {
         error = to_utf8(path) + " is unreadable or larger than 1 MB";
+        opened = true;
         return false;
     }
     bytes.assign(static_cast<size_t>(size.QuadPart), '\0');
@@ -96,6 +99,7 @@ bool read_all(const std::wstring& path, std::string& bytes, std::string& error) 
         return false;
     }
     bytes.resize(got);
+    opened = true;
     return true;
 }
 
@@ -304,7 +308,7 @@ const BiasTerm* term_at(std::wstring_view text, std::wstring_view up, size_t i, 
     const BiasTermIndex& index = d.term_index;
     if (index.count != d.terms.size()) {   // no index for these terms: each in turn
         for (const BiasTerm& t : d.terms)
-            if (term_matches(t, text, up, i)) return &t;
+            if (term_matches(t, text, up, i)) return inside_word(text, i) ? nullptr : &t;   // nor after the marks of a letter
         return nullptr;
     }
     auto [a, a_end] = group_of(index, index.exact, index.ascii_exact, text[i]);
@@ -314,7 +318,7 @@ const BiasTerm* term_at(std::wstring_view text, std::wstring_view up, size_t i, 
         const bool exact = b == b_end || (a != a_end && a->position < b->position);
         const IndexEntry& e = exact ? *a++ : *b++;
         if (e.length > rest || (e.length >= 2 && (exact ? text : up)[i + 1] != e.second)) continue;
-        if (term_matches(d.terms[e.position], text, up, i)) return &d.terms[e.position];
+        if (term_matches(d.terms[e.position], text, up, i)) return inside_word(text, i) ? nullptr : &d.terms[e.position];
     }
     return nullptr;
 }
@@ -501,11 +505,14 @@ bool parse_bias(std::string_view json_utf8, BiasDictionary& out, std::string* er
     return false;
 }
 
-bool load_bias_file(const std::wstring& path, BiasDictionary& out, std::string* error) {
+namespace {
+// load_bias_file; `opened` is read_all's.
+bool load_file(const std::wstring& path, BiasDictionary& out, std::string* error, bool& opened) {
     out = BiasDictionary{};
+    opened = true;
     std::string bytes, problem;
     try {
-        if (!read_all(path, bytes, problem)) {
+        if (!read_all(path, bytes, problem, opened)) {
             if (error) *error = problem;
             return false;
         }
@@ -516,6 +523,12 @@ bool load_bias_file(const std::wstring& path, BiasDictionary& out, std::string* 
     if (parse_bias(bytes, out, &problem)) return true;
     if (error) *error = to_utf8(path) + ": " + problem;
     return false;
+}
+} // namespace
+
+bool load_bias_file(const std::wstring& path, BiasDictionary& out, std::string* error) {
+    bool opened = false;
+    return load_file(path, out, error, opened);
 }
 
 std::wstring apply_bias_terms(std::wstring_view text, const BiasDictionary& d) {
@@ -721,14 +734,16 @@ const BiasDictionary* BiasCache::current(const std::wstring& install_dir, std::w
     const unsigned long long common_time = last_write_time(common_path);
     const unsigned long long field_time = field_path.empty() ? 0 : last_write_time(field_path);
     const auto kept = made_.find(wanted);
-    if (kept != made_.end() && kept->second.common == common_time && kept->second.field == field_time)
+    if (kept != made_.end() && kept->second.common == common_time && kept->second.field == field_time && !kept->second.unopened)
         return kept->second.usable ? &kept->second.dictionary : nullptr;
     BiasDictionary common, field;
-    const bool common_ok = read(common_path, common_time, common, problem);
-    const bool field_ok = !field_path.empty() && read(field_path, field_time, field, problem);
+    bool unopened = false;
+    const bool common_ok = read(common_path, common_time, common, problem, unopened);
+    const bool field_ok = !field_path.empty() && read(field_path, field_time, field, problem, unopened);
     Made& made = made_[wanted];
     made.common = common_time;
     made.field = field_time;
+    made.unopened = unopened;
     made.usable = common_ok || field_ok;
     made.dictionary = common_ok && field_ok ? merge_bias(common, field) : field_ok ? std::move(field) : std::move(common);
     return made.usable ? &made.dictionary : nullptr;
@@ -736,10 +751,11 @@ const BiasDictionary* BiasCache::current(const std::wstring& install_dir, std::w
 
 // One file of a bias: true with `out` when it loads, or when it is there but fails and gave a dictionary before (that
 // one); a missing file forgets what it gave. A failure is a line for `problem`, unless this state of the file (its
-// last-write time; 0: missing) was said before.
-bool BiasCache::read(const std::wstring& path, unsigned long long last_write, BiasDictionary& out, std::string& problem) {
+// last-write time; 0: missing) was said before. `unopened` becomes true for one that is there but could not be read.
+bool BiasCache::read(const std::wstring& path, unsigned long long last_write, BiasDictionary& out, std::string& problem, bool& unopened) {
     std::string error;
-    if (last_write != 0 && load_bias_file(path, out, &error)) {
+    bool opened = true;
+    if (last_write != 0 && load_file(path, out, &error, opened)) {
         reported_.erase(path);
         good_[path] = out;
         return true;
@@ -748,6 +764,7 @@ bool BiasCache::read(const std::wstring& path, unsigned long long last_write, Bi
         error = to_utf8(path) + " is missing";
         good_.erase(path);
     }
+    if (!opened) unopened = true;
     const auto kept = good_.find(path);
     const auto said = reported_.find(path);
     if (said == reported_.end() || said->second != last_write) {
