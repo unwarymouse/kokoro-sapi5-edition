@@ -226,7 +226,13 @@ bool save_lexicon(const std::wstring& path, const TextRules& rules, std::string&
         TextRules unused;
         std::string problem;
         bool opened = false;
-        if (!load_rules(path, unused, problem, opened) && opened) replace_file(path, path + L".bak");
+        if (!load_rules(path, unused, problem, opened) && opened && !replace_file(path, path + L".bak")) {
+            const DWORD code = GetLastError();   // a .bak that is read-only, held by a program or a folder
+            DeleteFileW(tmp.c_str());
+            error = to_utf8(path) + " cannot be read as speech text rules, and no copy of it could be kept as " + to_utf8(path) +
+                    ".bak (error " + std::to_string(code) + ")";
+            return false;
+        }
         if (!replace_file(tmp, path)) {
             const DWORD code = GetLastError();
             DeleteFileW(tmp.c_str());

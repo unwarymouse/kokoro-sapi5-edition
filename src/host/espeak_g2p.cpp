@@ -32,10 +32,28 @@ struct State {
     std::string error;                            // of the failed initialize
     std::map<std::string, std::string> voice_of;  // language -> identifier of the first voice whose first language it is
     std::string language;                         // the one its voice is set for
+    std::wstring data_dir;
 };
 State& state() {
     static State s;
     return s;
+}
+
+// espeak-ng-data\<language>_dict ("pt-br": pt_dict) can be read and is not empty. eSpeak NG sets a voice whose dictionary
+// it could not load all the same, and then gives no phonemes for any text: the voice would be silent without an error.
+bool dictionary_readable(const std::wstring& data_dir, const std::string& language, std::string& error) {
+    const std::wstring path = join_path(data_dir, to_utf16(language.substr(0, language.find('-'))) + L"_dict");
+    const HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                 OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) {
+        error = "cannot open eSpeak NG's dictionary " + to_utf8(path) + " (error " + std::to_string(GetLastError()) + ")";
+        return false;
+    }
+    LARGE_INTEGER size{};
+    const bool ok = GetFileSizeEx(h, &size) && size.QuadPart > 0;
+    CloseHandle(h);
+    if (!ok) error = "eSpeak NG's dictionary " + to_utf8(path) + " is empty";
+    return ok;
 }
 
 // The voice for `language`, under the mutex.
@@ -50,6 +68,7 @@ bool select_language(State& s, const std::string& language, std::string& error) 
         error = "eSpeak NG has no voice for the language \"" + language + "\"";
         return false;
     }
+    if (!dictionary_readable(s.data_dir, language, error)) return false;   // tried again for the next text
     if (espeak_SetVoiceByName(it->second.c_str()) != EE_OK) {
         s.language.clear();
         error = "eSpeak NG could not load its voice " + it->second + " (language \"" + language + "\")";
@@ -57,6 +76,15 @@ bool select_language(State& s, const std::string& language, std::string& error) 
     }
     s.language = language;
     return true;
+}
+
+// A control character that is no whitespace, as a space: text holds none that means anything, but to eSpeak NG they are
+// commands. U+0000 ends its text; U+0001 starts an embedded command, whose effect stays for every later text ("B1": each
+// punctuation mark is named from then on, through buffers too small for some names); "[" and U+0002 start phoneme codes.
+std::string without_controls(std::string text) {
+    for (char& c : text)
+        if (static_cast<unsigned char>(c) < 0x20 && !(c >= '\t' && c <= '\r')) c = ' ';
+    return text;
 }
 
 // `chunk` with a space put into every run without whitespace longer than kMaxWordCharacters.
@@ -79,7 +107,7 @@ std::string break_long_words(const std::string& chunk) {
 // EspeakWrapper.text_to_phonemes(chunk, tie=True): espeak_TextToPhonemes clause by clause until the text is used up,
 // the clauses that gave anything joined by one space. Under the mutex.
 std::string text_to_phonemes(const std::string& chunk) {
-    const std::string text = break_long_words(chunk);
+    const std::string text = break_long_words(without_controls(chunk));
     std::string out;
     const void* ptr = text.c_str();
     for (int n = 0; ptr != nullptr && n < kMaxClauses; ++n) {
@@ -157,6 +185,7 @@ bool espeak_initialize(const std::wstring& data_dir, std::string& error) {
         error = s.error;
         return false;
     }
+    s.data_dir = data_dir;
     s.ok = true;
     return true;
 }

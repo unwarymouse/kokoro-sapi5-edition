@@ -158,7 +158,10 @@ size_t part_end(std::wstring_view text, size_t from, size_t to, size_t max_weigh
     size_t clause = from, space = from;    // the cut candidates found so far; from means none
     for (size_t i = from; i < to; ++i) {
         const wchar_t c = text[i];
-        const size_t w = static_cast<size_t>(char_weight(c, i + 1 < to ? text[i + 1] : 0));
+        // Without its high surrogate, which carries a pair's weight, a low one is a symbol of its own: at 0, a run of
+        // them would never use up the budget, and the voice would get all of it as one piece.
+        const bool lone_low = is_low_surrogate(c) && (i == from || !is_high_surrogate(text[i - 1]));
+        const size_t w = lone_low ? 8 : static_cast<size_t>(char_weight(c, i + 1 < to ? text[i + 1] : 0));
         if (weight + w > max_weight) {
             if (clause > from) return clause;
             if (is_text_space(c)) return i;

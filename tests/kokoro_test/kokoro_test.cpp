@@ -293,6 +293,22 @@ TEST_CASE("a word made of many prefixes does not overrun eSpeak NG's buffers") {
     }
 }
 
+// To eSpeak NG U+0000 ends a text and U+0001 starts a command: "B1" had it name every punctuation mark of every later text.
+TEST_CASE("control characters in a text are no commands to eSpeak NG") {
+    require_espeak();
+    const std::string plain = "hola mundo - amigo";
+    for (const char* language : kOtherLanguages) {
+        std::string expected, got, error;
+        REQUIRE_MESSAGE(espeak_g2p(plain, language, expected, error), error);
+        REQUIRE(espeak_g2p(std::string("hola\0mundo - amigo", 18), language, got, error));
+        CHECK(got == expected);
+        REQUIRE(espeak_g2p("uno \x01" "B1 dos", language, got, error));
+        REQUIRE(espeak_g2p("[\x02" "hola]] \x1B", language, got, error));
+        REQUIRE(espeak_g2p(plain, language, got, error));
+        CHECK(got == expected);
+    }
+}
+
 TEST_CASE("for information: English sentences through eSpeak alone (the path without the lexicons)") {
     require_espeak();
     for (const char* name : {"en-us", "en-gb"}) {

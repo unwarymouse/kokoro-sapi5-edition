@@ -460,3 +460,13 @@ TEST_CASE("quick_cut: an auxiliary stays with its verb") {
     REQUIRE(cb > 0);
     CHECK_FALSE(b.substr(0, cb).ends_with(L"been"));
 }
+
+TEST_CASE("a run of lone low surrogates is cut like any other symbols") {
+    const std::wstring text(1000, wchar_t(0xDC00));
+    size_t total = 0;
+    for (const TextSpan& s : split_sentences(text, 200)) {
+        CHECK(s.length <= 25);   // 8 each
+        total += s.length;
+    }
+    CHECK(total == text.size());
+}
