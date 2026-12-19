@@ -87,11 +87,12 @@ int index_of(const std::vector<std::string>& names, const std::string& name) {
     return it == names.end() ? -1 : static_cast<int>(it - names.begin());
 }
 
-// The voices in the zip, as the names of their .onnx files without the extension ("am_x/am_x").
+// The voices in the zip, as the names of their .onnx files without the extension ("am_x/am_x"). Not the companions a Mac
+// adds when it zips a folder ("__MACOSX/am_x/._am_x.onnx").
 std::vector<std::string> stems(const std::vector<std::string>& names) {
     std::vector<std::string> out;
     for (const std::string& n : names) {
-        if (n.size() <= 5 || !n.ends_with(".onnx")) continue;
+        if (n.size() <= 5 || !n.ends_with(".onnx") || n.compare(n.find_last_of('/') + 1, 2, "._") == 0) continue;
         std::string stem = n.substr(0, n.size() - 5);
         if (index_of(names, stem + ".bin") >= 0) out.push_back(std::move(stem));
     }
@@ -133,6 +134,7 @@ DWORD delete_folder(const std::wstring& folder) {
         if (!DeleteFileW(file.c_str())) error = GetLastError();
     } while (FindNextFileW(find, &found));
     FindClose(find);
+    if (GetFileAttributesW(folder.c_str()) & FILE_ATTRIBUTE_READONLY) SetFileAttributesW(folder.c_str(), FILE_ATTRIBUTE_NORMAL);   // Explorer sets it on some
     if (!RemoveDirectoryW(folder.c_str()) && error == ERROR_SUCCESS) error = GetLastError();
     return error;
 }
