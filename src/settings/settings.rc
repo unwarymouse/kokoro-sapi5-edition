@@ -99,7 +99,7 @@ BEGIN
     LTEXT "Normalization &bias:", IDC_BIAS_LABEL, 6, 130, 70, 9
     COMBOBOX IDC_BIAS, 78, 128, 100, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     LTEXT "Units and abbreviations; English voices only", IDC_BIAS_NOTE, 184, 130, 210, 9, SS_NOPREFIX
-    AUTOCHECKBOX "Help English voices with &numbers: long digit runs, phone numbers and leading zeros digit by digit (555-0123, 007), a minus sign as ""minus"". Other voices read numbers themselves.", IDC_NUMBERS, 6, 144, 388, 20, BS_MULTILINE
+    AUTOCHECKBOX "Help English voices with &numbers: phone numbers and leading zeros digit by digit (555-0123, 007), a minus sign as ""minus"". Other voices read numbers themselves.", IDC_NUMBERS, 6, 144, 388, 20, BS_MULTILINE
     AUTOCHECKBOX "Shorten runs of &symbols to three characters", IDC_SYMBOLS, 6, 167, 168, 10
     AUTOCHECKBOX "Say a re&peated symbol once (two asterisks as one)", IDC_SYMBOL_REPEATS, 180, 167, 214, 10
     AUTOCHECKBOX "Shorten runs of the same letter to &three", IDC_LETTERS, 6, 180, 388, 10

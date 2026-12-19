@@ -24,6 +24,7 @@
 #include "resource.h"
 #include "speak_test.h"
 #include "text_page.h"
+#include "text_split.h"
 #include "theme.h"
 #include "utf.h"
 #include "voice_page.h"
@@ -315,7 +316,7 @@ void MainDialog::speak() {
     voice.stop_test();   // one voice speaks at a time
     apply(false);
     const std::wstring sentence = window_text(item(IDC_TEST_TEXT));
-    if (sentence.empty()) {
+    if (std::all_of(sentence.begin(), sentence.end(), [](wchar_t c) { return is_text_space(c); })) {   // empty, or only spaces
         set_status(L"Type a sentence to speak first.");
         return;
     }
@@ -1933,6 +1934,10 @@ int run_selftest(HINSTANCE instance, const DialogContext& ctx) {
     t.check(load_user_settings(ctx.settings_key.c_str()).speed == 0 && !IsWindowEnabled(GetDlgItem(dlg, IDC_APPLY)) &&
                 window_text(GetDlgItem(dlg, IDC_STATUS)) == L"Type a sentence to speak first.",
             L"Speak applies the pages first: speed 0 stored");
+    SetDlgItemTextW(dlg, IDC_STATUS, L"");
+    SetDlgItemTextW(dlg, IDC_TEST_TEXT, L"   ");   // only spaces: the same, as Test voice does
+    click(dlg, IDC_SPEAK);
+    t.check(window_text(GetDlgItem(dlg, IDC_STATUS)) == L"Type a sentence to speak first.", L"Speak with a sentence of spaces asks for one");
 
     const Replacement added{L"KokoroSelfTest", L"kokoro self test", true};
     d->text.add_replacement(added);
