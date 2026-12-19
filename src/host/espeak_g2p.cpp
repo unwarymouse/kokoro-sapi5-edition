@@ -20,6 +20,11 @@ constexpr size_t kMaxDataPath = 200;
 constexpr int kPhonemeMode = espeakPHONEMES_IPA | espeakPHONEMES_TIE | (0x0361 << 8);
 // No text turns into more clauses than this; a guard against a call that would leave the text pointer where it was.
 constexpr int kMaxClauses = 100000;
+// The longest run without whitespace eSpeak NG gets, in characters. TranslateWord3 takes prefixes off a word again and
+// again and appends each one's phonemes to a buffer of 200 bytes without a check (strcat, translateword.c): "s's's's..."
+// overruns the stack from 135 characters on in English, French and Hindi, "nvdanvda..." from 116 in French. No word of
+// a language is near this long.
+constexpr size_t kMaxWordCharacters = 80;
 
 struct State {
     std::mutex mutex;   // every eSpeak NG call
@@ -54,11 +59,29 @@ bool select_language(State& s, const std::string& language, std::string& error) 
     return true;
 }
 
+// `chunk` with a space put into every run without whitespace longer than kMaxWordCharacters.
+std::string break_long_words(const std::string& chunk) {
+    if (chunk.size() <= kMaxWordCharacters) return chunk;
+    std::u32string out;
+    size_t run = 0;
+    for (const char32_t c : ph::to_u32(chunk)) {
+        if (ph::is_py_space(c)) {
+            run = 0;
+        } else if (++run > kMaxWordCharacters) {
+            out += U' ';
+            run = 1;
+        }
+        out += c;
+    }
+    return ph::to_utf8(out);
+}
+
 // EspeakWrapper.text_to_phonemes(chunk, tie=True): espeak_TextToPhonemes clause by clause until the text is used up,
 // the clauses that gave anything joined by one space. Under the mutex.
 std::string text_to_phonemes(const std::string& chunk) {
+    const std::string text = break_long_words(chunk);
     std::string out;
-    const void* ptr = chunk.c_str();
+    const void* ptr = text.c_str();
     for (int n = 0; ptr != nullptr && n < kMaxClauses; ++n) {
         const void* before = ptr;
         const char* phonemes = espeak_TextToPhonemes(&ptr, espeakCHARS_UTF8, kPhonemeMode);

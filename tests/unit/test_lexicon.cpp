@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <thread>
 #include <utility>
 #include "lexicon.h"
 #include "paths.h"
@@ -266,6 +267,42 @@ TEST_CASE("missing, malformed and partial lexicon files") {
     expected.censor_enabled = false;
     expected.censor_words = {L"darn"};
     CHECK(back == expected);
+    DeleteFileW(path.c_str());
+}
+
+// Another program may hold the file for a moment (a virus scanner, a backup), its last-write time unchanged.
+TEST_CASE("LexiconCache reads a file it could not open once it can") {
+    const std::wstring path = test_lexicon_path();
+    std::string err;
+    REQUIRE_MESSAGE(save_lexicon(path, custom_rules(), err), err);
+    const HANDLE held = CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    REQUIRE(held != INVALID_HANDLE_VALUE);
+    LexiconCache cache(path);
+    std::string problem;
+    CHECK(cache.current(problem) == TextRules{});
+    CHECK_FALSE(problem.empty());
+    problem.clear();
+    CHECK(cache.current(problem) == TextRules{});
+    CHECK(problem.empty());   // said once
+    CloseHandle(held);
+    CHECK(cache.current(problem) == custom_rules());
+    CHECK(problem.empty());
+    DeleteFileW(path.c_str());
+}
+
+TEST_CASE("save_lexicon waits for a reader to close the file") {
+    const std::wstring path = test_lexicon_path();
+    std::string err;
+    REQUIRE_MESSAGE(save_lexicon(path, TextRules{}, err), err);
+    const HANDLE held = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);   // as the engine opens it
+    REQUIRE(held != INVALID_HANDLE_VALUE);
+    std::thread reader([held] { Sleep(50); CloseHandle(held); });
+    CHECK_MESSAGE(save_lexicon(path, custom_rules(), err), err);
+    reader.join();
+    TextRules back;
+    CHECK(load_lexicon(path, back, err));
+    CHECK(back == custom_rules());
     DeleteFileW(path.c_str());
 }
 

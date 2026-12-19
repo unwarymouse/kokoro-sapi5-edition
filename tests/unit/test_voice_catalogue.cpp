@@ -1,4 +1,5 @@
 #include <doctest.h>
+#include <windows.h>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -100,6 +101,26 @@ TEST_CASE("malformed catalogues fail with a message and leave the result alone")
     }
     CHECK_FALSE(load_voice_catalogue(L"C:\\no\\such\\folder\\voices.json", c, err));
     CHECK(err.find("cannot open") != std::string::npos);
+}
+
+TEST_CASE("the cache reads a catalogue it could not open once it can") {
+    const auto dir = std::filesystem::temp_directory_path() / L"kokoro_sapi_tests" / L"catalogue_held";
+    std::filesystem::create_directories(dir);
+    const std::wstring path = (dir / L"voices.json").wstring();
+    std::filesystem::copy_file(shipped(), path, std::filesystem::copy_options::overwrite_existing);
+    const HANDLE held = CreateFileW(path.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    REQUIRE(held != INVALID_HANDLE_VALUE);
+    VoiceCatalogueCache cache;
+    std::string problem;
+    CHECK(cache.current(path, problem).empty());
+    CHECK_FALSE(problem.empty());
+    problem.clear();
+    CHECK(cache.current(path, problem).empty());
+    CHECK(problem.empty());   // said once
+    CloseHandle(held);
+    CHECK(cache.current(path, problem).voices.size() == 41);   // its last-write time is the same
+    CHECK(problem.empty());
+    std::filesystem::remove_all(dir);
 }
 
 TEST_CASE("the cache re-reads a changed file and keeps the last good catalogue") {

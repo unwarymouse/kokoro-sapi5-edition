@@ -277,6 +277,22 @@ TEST_CASE("end to end: the eSpeak fallback for out-of-vocabulary English words")
     CHECK(same == total);
 }
 
+// eSpeak NG takes prefixes off a word one after the other and writes past a buffer on the stack when there are too many
+// of them, which ended the host (0xC0000409): espeak_g2p.cpp gives it no word that long.
+TEST_CASE("a word made of many prefixes does not overrun eSpeak NG's buffers") {
+    require_espeak();
+    for (const char* unit : {"s'", "nvda", "radio", "anti", "bio"}) {
+        std::string word;
+        while (word.size() < 400) word += unit;
+        std::string phonemes, error;
+        for (const char* language : kOtherLanguages) {
+            REQUIRE_MESSAGE(espeak_g2p(word, language, phonemes, error), error);
+            CHECK_FALSE(phonemes.empty());
+        }
+        for (const bool british : {false, true}) CHECK_FALSE(espeak_word_fallback(word, british).empty());
+    }
+}
+
 TEST_CASE("for information: English sentences through eSpeak alone (the path without the lexicons)") {
     require_espeak();
     for (const char* name : {"en-us", "en-gb"}) {

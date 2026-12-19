@@ -27,7 +27,8 @@ bool load_lexicon(const std::wstring& path, TextRules& out, std::string& error);
 bool save_lexicon(const std::wstring& path, const TextRules& rules, std::string& error);   // creates folders; writes .tmp then MoveFileEx-replaces
 // Re-reads the file when its last-write time changes (one GetFileAttributesEx per call); one per engine instance.
 // A file that appears or disappears counts as a change (no file: the defaults). A malformed file keeps the rules in
-// use and sets `problem` once, at the call that finds it, for the caller to log. Not thread-safe: Speak alone uses it.
+// use and sets `problem` once, at the call that finds it, for the caller to log; one that another program holds open is
+// said once too, and tried again at each call. Not thread-safe: Speak alone uses it.
 class LexiconCache {
 public:
     explicit LexiconCache(std::wstring path = lexicon_path());
