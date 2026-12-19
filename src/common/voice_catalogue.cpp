@@ -106,7 +106,10 @@ const VoiceCatalogue& VoiceCatalogueCache::current(const std::wstring& path, std
     unsigned long long stamp = 0;   // the file's last-write time; 0: no file
     if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) && !(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
         stamp = (static_cast<unsigned long long>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
-    if (seen_ && stamp == last_write_ && path == path_) return catalogue_;
+    const bool known = seen_ && stamp == last_write_ && path == path_;
+    // A catalogue still empty is tried again at each call: nothing can speak without one, and whatever kept the file from
+    // being opened (another program holding it) may pass without its last-write time changing.
+    if (known && (stamp == 0 || !catalogue_.empty())) return catalogue_;
     if (path != path_) catalogue_ = VoiceCatalogue{};   // another install folder: nothing of the old one applies
     seen_ = true;
     path_ = path;
@@ -114,7 +117,7 @@ const VoiceCatalogue& VoiceCatalogueCache::current(const std::wstring& path, std
     VoiceCatalogue fresh;
     std::string error;
     if (load_voice_catalogue(path, fresh, error)) catalogue_ = std::move(fresh);
-    else problem = error;
+    else if (!known) problem = error;
     return catalogue_;
 }
 

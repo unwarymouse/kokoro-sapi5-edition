@@ -30,7 +30,7 @@ struct FileHandle {
 
 enum class ReadResult { Ok, Missing, Failed };
 
-// The whole file. Shared for deleting too, so the settings window can replace the file while the engine reads it.
+// The whole file. Shared for deleting too, as a file that is being replaced needs (save_lexicon waits out the read).
 ReadResult read_file(const std::wstring& path, std::string& bytes, std::string& error) {
     const FileHandle file(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                       nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
@@ -163,15 +163,16 @@ ordered_json json_from(const TextRules& rules) {
     j["bias"] = to_utf8(normalize_bias_name(rules.bias));
     return j;
 }
-} // namespace
 
-std::wstring lexicon_path() { return join_path(join_path(local_app_data_dir(), L"Kokoro TTS"), L"lexicon.json"); }
-
-bool load_lexicon(const std::wstring& path, TextRules& out, std::string& error) {
+// load_lexicon; `opened`: false when the file is there but could not be read (another program holds it), which may pass
+// without the file changing.
+bool load_rules(const std::wstring& path, TextRules& out, std::string& error, bool& opened) {
     out = TextRules{};
+    opened = true;
     try {
         std::string bytes;
         const ReadResult read = read_file(path, bytes, error);
+        opened = read != ReadResult::Failed;
         if (read != ReadResult::Ok) return read == ReadResult::Missing;
         const json j = json::parse(bytes, nullptr, false, true);   // no exceptions; comments allowed
         if (j.is_discarded() || !j.is_object()) {
@@ -185,6 +186,25 @@ bool load_lexicon(const std::wstring& path, TextRules& out, std::string& error) 
         error = std::string("cannot read the speech text rules: ") + e.what();
         return false;
     }
+}
+
+// Moves `from` over `to`. Windows refuses (access denied) while anyone has `to` open, sharing or not: an engine reads
+// the file in a moment, so it tries for up to 200 ms.
+bool replace_file(const std::wstring& from, const std::wstring& to) {
+    for (int attempt = 0;; ++attempt) {
+        if (MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+        const DWORD code = GetLastError();
+        if ((code != ERROR_ACCESS_DENIED && code != ERROR_SHARING_VIOLATION) || attempt == 10) return false;
+        Sleep(20);
+    }
+}
+} // namespace
+
+std::wstring lexicon_path() { return join_path(join_path(local_app_data_dir(), L"Kokoro TTS"), L"lexicon.json"); }
+
+bool load_lexicon(const std::wstring& path, TextRules& out, std::string& error) {
+    bool opened = false;
+    return load_rules(path, out, error, opened);
 }
 
 bool save_lexicon(const std::wstring& path, const TextRules& rules, std::string& error) {
@@ -201,7 +221,7 @@ bool save_lexicon(const std::wstring& path, const TextRules& rules, std::string&
             error = "cannot write " + to_utf8(tmp);
             return false;
         }
-        if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        if (!replace_file(tmp, path)) {
             const DWORD code = GetLastError();
             DeleteFileW(tmp.c_str());
             error = "cannot replace " + to_utf8(path) + " (error " + std::to_string(code) + ")";
@@ -222,12 +242,13 @@ const TextRules& LexiconCache::current(std::string& problem) {
     if (GetFileAttributesExW(path_.c_str(), GetFileExInfoStandard, &data) && !(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
         stamp = (static_cast<unsigned long long>(data.ftLastWriteTime.dwHighDateTime) << 32) | data.ftLastWriteTime.dwLowDateTime;
     if (loaded_ && stamp == last_write_) return rules_;
-    loaded_ = true;
-    last_write_ = stamp;
     TextRules fresh;
     std::string error;
-    if (stamp == 0 || load_lexicon(path_, fresh, error)) rules_ = std::move(fresh);   // no file: the defaults
-    else problem = error;
+    bool opened = true;
+    if (stamp == 0 || load_rules(path_, fresh, error, opened)) rules_ = std::move(fresh);   // no file: the defaults
+    else if (opened || stamp != last_write_) problem = error;   // a file that stays unreadable is said once
+    loaded_ = opened;   // one that could not be read is tried again at the next call
+    last_write_ = stamp;
     return rules_;
 }
 
