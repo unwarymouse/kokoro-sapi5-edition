@@ -10,7 +10,7 @@
 namespace kokoro_sapi::host {
 
 // The files eSpeak NG's LoadPhData needs: with one missing, espeak_Initialize prints an error and would call exit(1)
-// without espeakINITIALIZE_DONT_EXIT, so they are checked first.
+// without espeakINITIALIZE_DONT_EXIT, and with a damaged one it can crash, so they are checked first (espeak_files.h).
 bool espeak_data_problem(const std::wstring& data_dir, std::string& error);
 
 // espeak_Initialize(AUDIO_OUTPUT_SYNCHRONOUS, 0, <data_dir>, espeakINITIALIZE_DONT_EXIT), once per process. A path

@@ -38,9 +38,21 @@ add_custom_command(
   COMMENT "Generating the Kokoro phoneme vocabulary from config.json"
   VERBATIM)
 
+# The data files the host accepts, by hash (espeak_files.cpp). The manifest is written anew with every eSpeak NG build.
+set(KOKORO_ESPEAK_HASHES "${CMAKE_CURRENT_BINARY_DIR}/generated/espeak_hashes.inc")
+add_custom_command(
+  OUTPUT "${KOKORO_ESPEAK_HASHES}"
+  COMMAND Python3::Interpreter "${KOKORO_REPO_ROOT}/tools/gen_espeak_hashes.py" "${KOKORO_ESPEAK_DIR}/espeak-ng-data"
+          "${KOKORO_REPO_ROOT}/data/voices.json" "${KOKORO_ESPEAK_HASHES}"
+  DEPENDS "${KOKORO_REPO_ROOT}/tools/gen_espeak_hashes.py" "${KOKORO_REPO_ROOT}/data/voices.json"
+          "${KOKORO_ESPEAK_DIR}/espeak-ng-patches.json" "${KOKORO_ESPEAK_DIR}/espeak-ng-data/en_dict"
+  COMMENT "Hashing eSpeak NG's data files"
+  VERBATIM)
+
 # Everything of the host but its main and pipe server, for the host and for tests/kokoro_test.
 add_library(kokoro_backend STATIC
   audio_trim.cpp
+  espeak_files.cpp
   espeak_g2p.cpp
   g2p.cpp
   kokoro_backend.cpp
@@ -49,14 +61,15 @@ add_library(kokoro_backend STATIC
   stub_backend.cpp
   tokenizer.cpp
   voice_store.cpp
-  "${KOKORO_VOCAB_INC}")
+  "${KOKORO_VOCAB_INC}"
+  "${KOKORO_ESPEAK_HASHES}")
 target_include_directories(kokoro_backend PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}"
                            PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated" "${KOKORO_ORT_DIR}/include")
 # kokoro_g2p_en: the English lexicon G2P (src/g2p_en); public because g2p.h holds its EnglishG2P.
-target_link_libraries(kokoro_backend PUBLIC kokoro_common kokoro_g2p_en PRIVATE espeak_ng)
+target_link_libraries(kokoro_backend PUBLIC kokoro_common kokoro_g2p_en PRIVATE espeak_ng bcrypt)
 
 add_executable(KokoroSapiHost main.cpp server.cpp host.manifest)
-target_link_libraries(KokoroSapiHost PRIVATE kokoro_backend)
+target_link_libraries(KokoroSapiHost PRIVATE kokoro_backend wtsapi32)
 target_link_options(KokoroSapiHost PRIVATE /SUBSYSTEM:CONSOLE)
 
 # ONNX Runtime's DLLs beside every exe that loads the model (kokoro_model.cpp loads onnxruntime.dll from the exe's

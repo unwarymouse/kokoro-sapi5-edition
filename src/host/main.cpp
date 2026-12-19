@@ -1,6 +1,7 @@
 // KokoroSapiHost.exe: loads the Kokoro model once and serves every voice of its catalogue over one named pipe per
 // user and session (server.h), or stops running hosts.
 #include <windows.h>
+#include <wtsapi32.h>
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -12,6 +13,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "espeak_files.h"
 #include "host_client.h"
 #include "logger.h"
 #include "paths.h"
@@ -239,6 +241,32 @@ bool another_install_took_over() {
     return !is_image_of(process_image(GetCurrentProcess()), join_path(join_path(machine->install_dir, L"bin"), L"KokoroSapiHost.exe"));
 }
 
+// A message on the user's screen: the programs that speak show no reason when a voice fails. Windows itself shows it
+// (WTSSendMessage), so this host can exit and Setup replace it meanwhile. Once per sign-in, which a volatile key
+// remembers: each Speak may start another host that finds the same file. Not for SYSTEM's host (the sign-in screen).
+void warn_of_damaged_file(const std::wstring& path) {
+    global_log().log("damaged or missing: %ls", path.c_str());
+    if (current_user_sid() == L"S-1-5-18") return;
+    const std::wstring key_name = std::wstring(kUserSettingsKey) + L"\\DamageWarned";
+    HKEY key = nullptr;
+    DWORD disposition = 0;
+    // The settings' key first, as a lasting one: the call below would make it volatile too, and the settings saved in it.
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, kUserSettingsKey, 0, nullptr, REG_OPTION_NON_VOLATILE, KEY_QUERY_VALUE, nullptr, &key, nullptr) != ERROR_SUCCESS)
+        return;
+    RegCloseKey(key);
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, key_name.c_str(), 0, nullptr, REG_OPTION_VOLATILE, KEY_QUERY_VALUE, nullptr, &key, &disposition) != ERROR_SUCCESS)
+        return;
+    RegCloseKey(key);
+    if (disposition != REG_CREATED_NEW_KEY) return;
+    std::wstring title = L"Kokoro TTS";
+    std::wstring text = L"Kokoro TTS cannot speak, or not in every language, because one of its files is damaged or missing:\n\n" +
+                        path + L"\n\nRun the Kokoro TTS setup again to repair it. Your settings are kept.";
+    DWORD response = 0;
+    if (!WTSSendMessageW(WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, title.data(), static_cast<DWORD>(title.size() * sizeof(wchar_t)),
+                         text.data(), static_cast<DWORD>(text.size() * sizeof(wchar_t)), MB_OK | MB_ICONWARNING, 0, &response, FALSE))
+        global_log().log("the warning could not be shown (error %lu)", GetLastError());
+}
+
 int serve(const Args& a) {
     Logger& log = global_log();
     log.open(join_path(log_dir(), L"host.log"));
@@ -259,7 +287,10 @@ int serve(const Args& a) {
         }
     }
     host::ServerOptions opts{a.pipe.empty() ? host_pipe_name() : a.pipe, a.idle_seconds, nullptr};
-    if (a.pipe.empty()) opts.superseded = another_install_took_over;   // a test's private pipe is in nobody's way
+    if (a.pipe.empty()) {   // a test's private pipe is in nobody's way, and its damaged files are no news to the user
+        opts.superseded = another_install_took_over;
+        host::on_espeak_file_damaged(warn_of_damaged_file);
+    }
     if (opts.pipe_name.empty()) {   // host_pipe_name: the process token's user SID could not be read
         log.log("not serving: cannot determine the current user (its SID is part of the pipe name)");
         return kExitBadArguments;

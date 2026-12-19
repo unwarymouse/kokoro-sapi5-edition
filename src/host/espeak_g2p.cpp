@@ -3,6 +3,7 @@
 #include <map>
 #include <mutex>
 #include <espeak-ng/speak_lib.h>
+#include "espeak_files.h"
 #include "paths.h"
 #include "phonemizer.h"
 #include "utf.h"
@@ -12,8 +13,6 @@ namespace kokoro_sapi::host {
 namespace {
 namespace ph = phonemizer;
 
-// espeak-ng-data's own files that LoadPhData reads.
-constexpr const wchar_t* kEspeakCoreFiles[] = {L"phontab", L"phonindex", L"phondata", L"intonations"};
 // eSpeak NG keeps its data path in a char[230] and appends file names to it (speech.h N_PATH_HOME).
 constexpr size_t kMaxDataPath = 200;
 // IPA, with U+0361 as the tie inside multi-letter phonemes: phonemizer's mode with tie=True (wrapper.py).
@@ -39,23 +38,6 @@ State& state() {
     return s;
 }
 
-// espeak-ng-data\<language>_dict ("pt-br": pt_dict) can be read and is not empty. eSpeak NG sets a voice whose dictionary
-// it could not load all the same, and then gives no phonemes for any text: the voice would be silent without an error.
-bool dictionary_readable(const std::wstring& data_dir, const std::string& language, std::string& error) {
-    const std::wstring path = join_path(data_dir, to_utf16(language.substr(0, language.find('-'))) + L"_dict");
-    const HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                                 OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (h == INVALID_HANDLE_VALUE) {
-        error = "cannot open eSpeak NG's dictionary " + to_utf8(path) + " (error " + std::to_string(GetLastError()) + ")";
-        return false;
-    }
-    LARGE_INTEGER size{};
-    const bool ok = GetFileSizeEx(h, &size) && size.QuadPart > 0;
-    CloseHandle(h);
-    if (!ok) error = "eSpeak NG's dictionary " + to_utf8(path) + " is empty";
-    return ok;
-}
-
 // The voice for `language`, under the mutex.
 bool select_language(State& s, const std::string& language, std::string& error) {
     if (!s.ok) {
@@ -68,7 +50,8 @@ bool select_language(State& s, const std::string& language, std::string& error) 
         error = "eSpeak NG has no voice for the language \"" + language + "\"";
         return false;
     }
-    if (!dictionary_readable(s.data_dir, language, error)) return false;   // tried again for the next text
+    // eSpeak NG sets a voice whose dictionary it could not load all the same, and then gives no phonemes for any text.
+    if (!espeak_dictionary_ok(s.data_dir, language, error)) return false;   // tried again for the next text
     if (espeak_SetVoiceByName(it->second.c_str()) != EE_OK) {
         s.language.clear();
         error = "eSpeak NG could not load its voice " + it->second + " (language \"" + language + "\")";
@@ -137,14 +120,7 @@ bool espeak_data_problem(const std::wstring& data_dir, std::string& error) {
         error = "the espeak-ng data folder does not exist: " + to_utf8(data_dir);
         return true;
     }
-    for (const wchar_t* name : kEspeakCoreFiles) {
-        const std::wstring path = join_path(data_dir, name);
-        if (!file_exists(path)) {
-            error = "espeak-ng data not found: " + to_utf8(path);
-            return true;
-        }
-    }
-    return false;
+    return !espeak_core_files_ok(data_dir, error);
 }
 
 bool espeak_initialize(const std::wstring& data_dir, std::string& error) {

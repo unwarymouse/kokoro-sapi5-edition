@@ -95,10 +95,13 @@ eSpeak NG (https://github.com/espeak-ng/espeak-ng), GPL v3, at commit 212928b394
 into KokoroSapiHost.exe (phonemization only: no audio output, MBROLA, Klatt, speech player or libsonic), with
 the source patches patches/espeak-ng/0002-ipa-output-prevph-conditions.patch of this product's source applied
 (SHA-256 fcb88199470119c14788de7fee5a3b8b00109da883de5545880dfe852e06e4b2; a backport of upstream eSpeak NG
-commit a631c22477fdcc7818eb18dc5bc79d79a5664165, which restores the prevPh conditions in its phoneme output)
-and patches/espeak-ng/0003-switch-without-table.patch (SHA-256
+commit a631c22477fdcc7818eb18dc5bc79d79a5664165, which restores the prevPh conditions in its phoneme output),
+patches/espeak-ng/0003-switch-without-table.patch (SHA-256
 cc5b98f399a9228e601b596233c243c09b0d2dd9de9cc98c524ad8c1423dba89: some emoji no longer crash it or garble
-the words after them in Hindi and French).
+the words after them in Hindi and French)
+and patches/espeak-ng/0004-queued-voice-change.patch (SHA-256
+861099f5228693158de7bc2a2da27c86713614bb5a6d811bbeb1c6f74cf3501d: a change of voice no longer
+leaks memory).
 espeak-ng-data\ is the data that build compiles; its English dictionary, espeak-ng-data\en_dict (168,192 bytes, SHA-256
 19e26811b692f37bd264a566e9b78e9a7bcb3945c053ded570862d750b0b5816), is compiled from eSpeak NG's dictsource/en_*
 at that commit with patches/espeak-ng/0001-english-roman-numerals.patch applied (SHA-256

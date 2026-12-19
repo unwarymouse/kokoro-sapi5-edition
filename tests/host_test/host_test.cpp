@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <vector>
 #include "host_client.h"
@@ -648,7 +650,38 @@ int wmain(int argc, wchar_t** argv) {
     }
     if (single_process) CloseHandle(single_process);
 
-    std::printf("17. shutdown\n");
+    std::printf("17. damaged eSpeak NG data: refused with the file's name, and no crash\n");
+    { namespace fs = std::filesystem;
+      const fs::path dir = fs::temp_directory_path() / (L"kokoro_hosttest_" + std::to_wstring(GetCurrentProcessId()));
+      fs::copy(loc.espeak_data, dir, fs::copy_options::recursive);
+      const auto garble = [&](const wchar_t* name) {
+          const auto size = fs::file_size(dir / name);
+          std::ofstream(dir / name, std::ios::binary) << std::string(static_cast<size_t>(size), '\x55');
+      };
+      HostLocation broken = model_host; broken.espeak_data = dir.wstring(); broken.pipe_override = loc.pipe_override + L".broken";
+      garble(L"es_dict");
+      { HostClient b; std::wstring e;
+        CHECK(b.connect(broken, 60000, [] { return false; }, e) == HostClient::ConnectResult::Ok, "a damaged Spanish dictionary: the host runs");
+        const auto es = synth_and_collect(b, "Hola, buenas tardes.", false, 30000, "ef_dora");
+        CHECK(es.got_done && es.done.status == kDoneError && es.audio.empty(), "Spanish is refused");
+        const auto it = synth_and_collect(b, "Buongiorno.", false, 30000, "if_sara");
+        CHECK(it.got_done && it.done.status == kDoneOk && !it.audio.empty(), "Italian still speaks");
+        const auto en = synth_and_collect(b, "Hello again.");
+        CHECK(en.got_done && en.done.status == kDoneOk && !en.audio.empty(), "English still speaks");
+        Frame f; CHECK(b.send_shutdown() && b.read(f, 5000) == PipeStream::ReadStatus::Ok, "shut down"); }
+      for (const wchar_t* name : {L"phontab", L"en_dict"}) {
+          fs::copy_file(fs::path(loc.espeak_data) / L"phontab", dir / L"phontab", fs::copy_options::overwrite_existing);
+          garble(name);
+          broken.pipe_override += L"x";
+          HostClient b; std::wstring e;
+          const auto r = b.connect(broken, 60000, [] { return false; }, e);
+          std::printf("  %ls\n", e.c_str());
+          CHECK(r == HostClient::ConnectResult::HostFailed && e.find(name) != std::wstring::npos && e.find(L"setup again") != std::wstring::npos,
+                "refused: the message names the file and the repair");
+      }
+      std::error_code ec; fs::remove_all(dir, ec); }
+
+    std::printf("18. shutdown\n");
     CHECK(c.send_shutdown(), "shutdown sent");
     { Frame f; const auto st = c.read(f, 5000); CHECK(st == PipeStream::ReadStatus::Ok && f.type == MsgType::Done, "done after shutdown"); }
     c.close();

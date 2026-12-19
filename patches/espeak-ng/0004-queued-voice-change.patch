@@ -1,0 +1,24 @@
+DoVoiceChange queues a copy of the voice for the wave generator, which frees it. A program that only asks for phonemes
+(espeak_TextToPhonemes) never runs the generator, so each change of voice leaked its copy (1,344 bytes), and the queue
+wrapped around over them. A change that directly follows one still in the queue now replaces it.
+Applied by `python build.py espeak` to the unpacked source (third_party/espeak-ng-src) before it is built.
+
+diff --git a/src/libespeak-ng/synthesize.c b/src/libespeak-ng/synthesize.c
+--- a/src/libespeak-ng/synthesize.c
++++ b/src/libespeak-ng/synthesize.c
+@@ -1054,6 +1054,15 @@
+ {
+ 	// allocate memory for a copy of the voice data, and free it in wavegenfill()
+ 	voice_t *v2;
++
++	// Directly after another voice change that is still queued, this one takes its place.
++	if (wcmdq_head != wcmdq_tail) {
++		intptr_t *last = wcmdq[(wcmdq_tail + N_WCMDQ - 1) % N_WCMDQ];
++		if (last[0] == WCMD_VOICE) {
++			memcpy((voice_t *)last[2], v, sizeof(voice_t));
++			return ENS_OK;
++		}
++	}
+ 	if ((v2 = (voice_t *)malloc(sizeof(voice_t))) == NULL)
+ 		return ENOMEM;
+ 	memcpy(v2, v, sizeof(voice_t));

@@ -305,6 +305,30 @@ TEST_CASE("emoji whose replacement ends in a language switch") {
     CHECK(got.ends_with(rest));
 }
 
+// Each change of language left a copy of the voice in a queue that only eSpeak NG's unused wave generator empties (patch 0004).
+TEST_CASE("changing the language leaks no memory") {
+    require_espeak();
+    const auto blocks = [] {
+        size_t n = 0;
+        PROCESS_HEAP_ENTRY e{};
+        const HANDLE heap = GetProcessHeap();
+        HeapLock(heap);
+        while (HeapWalk(heap, &e)) n += (e.wFlags & PROCESS_HEAP_ENTRY_BUSY) != 0;
+        HeapUnlock(heap);
+        return static_cast<long long>(n);
+    };
+    const auto round = [] {
+        std::string got, error;
+        for (const char* language : kOtherLanguages) REQUIRE_MESSAGE(espeak_g2p("a", language, got, error), error);
+    };
+    for (int i = 0; i < 5; ++i) round();   // what is allocated once
+    const long long before = blocks();
+    for (int i = 0; i < 100; ++i) round();
+    const long long grown = blocks() - before;
+    CAPTURE(grown);
+    CHECK(grown < 50);   // 500 changes
+}
+
 // To eSpeak NG U+0000 ends a text and U+0001 starts a command: "B1" had it name every punctuation mark of every later text.
 TEST_CASE("control characters in a text are no commands to eSpeak NG") {
     require_espeak();

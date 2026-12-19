@@ -27,7 +27,7 @@ You need:
 
 Nothing else has to be installed first.
 
-1. Download `KokoroTTS-Setup-1.0.2.exe`.
+1. Download `KokoroTTS-Setup-1.0.3.exe`.
 2. Run it. When Windows asks whether the app may make changes to your device, answer Yes: the voice is
    installed for everyone who uses the computer.
 3. Click Next on each page. On the licence page, choose "I accept the agreement" first. The suggested folder,
@@ -244,6 +244,11 @@ removes the last files at the next restart.
   do not show SAPI 5 voices.
 - 32-bit programs use the 32-bit half of the voice, which is always installed. If such a program still does
   not list it, run the installer again to repair the installation.
+
+**"A file of Kokoro TTS is damaged or missing."** The voice host checks eSpeak NG's data files before it uses
+them, because a damaged one could crash it. Windows shows this message once per sign-in, and Kokoro TTS Voice
+Settings gives the same reason. Run the installer again to repair the file; your settings are kept. If only one
+language's dictionary is damaged, the other languages still speak.
 
 **The first sentence after a break is slow.** The voice host starts when a program first speaks and loads the
 325 MB model then; it closes ten minutes after the last program that used it has closed, to free its memory.
