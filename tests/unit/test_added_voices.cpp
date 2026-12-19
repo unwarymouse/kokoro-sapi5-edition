@@ -145,6 +145,10 @@ TEST_CASE("Add voice: the voice in a zip, unpacked, installed, replaced and remo
     CHECK(entries(voices) == 0);
     CHECK(remove_voice(L"am_tom", voices.wstring()) == ERROR_SUCCESS);   // already gone
 
+    // Zipped again on a Mac: each file has a companion of its attributes
+    CHECK(voice_in_zip(zip_of(s.dir / L"mac.zip", {{"am_tom/am_tom.onnx", "m"}, {"am_tom/am_tom.bin", "s"}, {"__MACOSX/am_tom/._am_tom.onnx", "x"},
+                                                   {"__MACOSX/am_tom/._am_tom.bin", "x"}}), error) == L"am_tom");
+
     fs::create_directories(s.dir / L"stopped");
     CHECK_FALSE(unpack_voice(zip, L"am_tom", (s.dir / L"stopped").wstring(), cancelled, error));
     CHECK(error.empty());
@@ -171,6 +175,21 @@ TEST_CASE("Remove voice and a replacement leave the files a linked voice folder 
     CHECK(read(voices / L"am_tom" / L"am_tom.onnx") == "new");
     CHECK(read(mine / L"am_tom.onnx") == "my model");
     CHECK(read(mine / L"notes" / L"a.txt") == "my notes");
+}
+
+// A folder made by hand can be read-only (Explorer marks one it has customized so).
+TEST_CASE("Remove voice and a replacement delete a read-only voice folder") {
+    const Scratch s(L"added_read_only");
+    const fs::path voices = s.dir / L"voices", staged = s.dir / L"staging" / L"am_tom";
+    write(staged / L"am_tom.onnx", "new");
+    write(staged / L"am_tom.bin", "new");
+    for (const bool remove : {false, true}) {
+        write(voices / L"am_tom" / L"am_tom.onnx", "old");
+        REQUIRE(SetFileAttributesW((voices / L"am_tom" / L"am_tom.onnx").c_str(), FILE_ATTRIBUTE_READONLY));
+        REQUIRE(SetFileAttributesW((voices / L"am_tom").c_str(), FILE_ATTRIBUTE_READONLY));
+        CHECK((remove ? remove_voice(L"am_tom", voices.wstring()) : install(staged, voices)) == ERROR_SUCCESS);
+        CHECK(entries(voices) == (remove ? 0 : 1));
+    }
 }
 
 TEST_CASE("a replacement that was cut off: the old voice comes back") {

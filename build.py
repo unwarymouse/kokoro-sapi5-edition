@@ -175,7 +175,8 @@ def vc_env(arch: str) -> dict:
     vcvars = vs / "VC" / "Auxiliary" / "Build" / "vcvarsall.bat"
     call_env = dict(os.environ)
     call_env["PATH"] = str(vswhere().parent) + ";" + call_env.get("PATH", "")   # vcvarsall runs vswhere by name
-    out = subprocess.check_output(f'"{vcvars}" {arch} >nul && set', shell=True, text=True, env=call_env)
+    # cmd /u: `set` in UTF-16. In the console's code page a letter like the u umlaut in a user's name is no text to Python.
+    out = subprocess.check_output(f'"{vcvars}" {arch} >nul && cmd /u /d /c set', shell=True, env=call_env).decode("utf-16-le")
     env = {}
     for line in out.splitlines():
         key, sep, value = line.partition("=")
@@ -637,6 +638,10 @@ def stale_stage_problem() -> str | None:
     built_version = BUILD / "x64" / "generated" / "version.h"
     if built_version.is_file() and f'"{VERSION}"' not in built_version.read_text(encoding="utf-8"):
         return f"the binaries were not built as version {VERSION}: run `python build.py build` first"
+    for arch in ARCHES:   # `build --debug` uses the same folders
+        cache = BUILD / arch / "CMakeCache.txt"
+        if cache.is_file() and "CMAKE_BUILD_TYPE:STRING=Release" not in cache.read_text(encoding="utf-8", errors="replace").splitlines():
+            return f"build/{arch} is not a Release build: run `python build.py build` first"
     sources = {f"bin/{arch}/KokoroSapi.dll": BUILD / arch / "src" / "engine" / "KokoroSapi.dll" for arch in ARCHES}
     sources["bin/KokoroSapiHost.exe"] = BUILD / "x64" / "src" / "host" / "KokoroSapiHost.exe"
     sources["bin/KokoroVoiceSettings.exe"] = BUILD / "x64" / "src" / "settings" / "KokoroVoiceSettings.exe"
