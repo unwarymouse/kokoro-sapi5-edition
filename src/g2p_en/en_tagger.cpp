@@ -214,7 +214,10 @@ void context_rules(std::vector<SpacyToken>& toks, const std::vector<std::u32stri
       continue;
     }
     if (w == U"a") {   // nothing follows for the article to belong to: the letter ("the letter a", "a, b, c", "vitamin A.")
-      if (nk >= sn || ntag == "." || ntag == "," || ntag == "-RRB-") t.tag = "NN";
+      // At the very end it may also be a piece of a longer sentence, cut at a line break ("fitness for a" / "particular
+      // purpose"): the article, unless it stands alone, is named as a letter or is a capital ("Plan A").
+      const bool letter_at_end = pk < 0 || prev == U"letter" || (t.text == U"A" && !all_upper_word(toks[i - 1].text));
+      if (nk >= sn ? letter_at_end : ntag == "." || ntag == "," || ntag == "-RRB-") t.tag = "NN";
       continue;
     }
     if (w == U"by") {
