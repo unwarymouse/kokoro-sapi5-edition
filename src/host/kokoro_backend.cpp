@@ -209,9 +209,11 @@ private:
     // The added voice's model and table, loaded when they are not yet (in place of another added voice's). False, logged,
     // when its files cannot be used: not tried again until they change or some time has passed.
     bool use_added(const VoiceInfo& v) {
-        added_used_ = GetTickCount64();
         const unsigned long long stamp = files_stamp(v);
-        if (added_ && added_->id == v.id && added_->stamp == stamp) return true;
+        if (added_ && added_->id == v.id && added_->stamp == stamp) {
+            added_used_ = GetTickCount64();   // only for a voice that speaks: one that fails must not keep another's model
+            return true;
+        }
         if (failed_id_ == v.id && failed_stamp_ == stamp && GetTickCount64() - failed_at_ < retry_ms_) return false;
         const LARGE_INTEGER t0 = now_ticks();
         auto fresh = std::make_unique<AddedVoice>();
@@ -229,6 +231,7 @@ private:
         }
         KokoroModel* raw = fresh->model.get();
         install(added_, std::move(fresh), raw);
+        added_used_ = GetTickCount64();
         global_log().log("the model of the added voice %ls loaded in %.0f ms", v.id.c_str(), ms_since(t0));
         return true;
     }
@@ -259,11 +262,13 @@ private:
         std::vector<std::vector<int64_t>> pieces;
         size_t tokens = 0;
         for (const std::string& chunk : chunks) {
-            const std::vector<int64_t> ids = tokenize(chunk);
-            // Punctuation and spaces alone carry no sound: the model would render a short breath of noise for them.
-            if (std::all_of(ids.begin(), ids.end(), is_pause_token)) continue;
-            tokens += ids.size();
-            for (std::vector<int64_t>& p : split_tokens(ids)) pieces.push_back(std::move(p));
+            for (std::vector<int64_t>& p : split_tokens(tokenize(chunk))) {
+                // Punctuation and spaces alone (a whole chunk, or what a cut left over) carry no sound: the model would
+                // render a short breath of noise for them.
+                if (std::all_of(p.begin(), p.end(), is_pause_token)) continue;
+                tokens += p.size();
+                pieces.push_back(std::move(p));
+            }
         }
         if (pieces.empty()) return halted() ? proto::kDoneCancelled : proto::kDoneOk;
         const float pace = clamp_kokoro_speed(speed);
