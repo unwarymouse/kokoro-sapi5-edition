@@ -260,3 +260,14 @@ TEST_CASE("load time, memory, throughput") {
   std::printf("phonemize: %zu sentences (%zu chars) in %.3f s = %.0f sentences/s, %.2f MB text/s\n",
               ds.sentences.size(), chars, sec, ds.sentences.size() / sec, chars / sec / 1e6);
 }
+
+TEST_CASE("a number in other characters than ASCII digits is not left out") {
+  EnglishG2P g2p;
+  std::string err;
+  REQUIRE_MESSAGE(g2p.load(g2ptest::misaki_dir(), err), err);
+  const WordFallback word = [](std::string_view w, bool) { return "<" + std::string(w) + ">"; };
+  CHECK(g2p.phonemize("Room \uFF15 is open.", false, word) == g2p.phonemize("Room 5 is open.", false, word));
+  CHECK(g2p.phonemize("the number \u0663\u0664 here", false, word) == g2p.phonemize("the number 34 here", false, word));
+  CHECK(g2p.phonemize("\u2461 Open it.", false, word) == g2p.phonemize("2 Open it.", false, word));
+  CHECK(g2p.phonemize("Add \u00BD cup.", false, word).find("<\u00BD>") != std::string::npos);   // eSpeak NG's
+}

@@ -99,6 +99,13 @@ bool titlecase_word(sv s) {
   return true;
 }
 
+// A number that is neither a letter nor an ASCII digit: a digit of another script or a fullwidth one, a fraction in one
+// character (U+00BD) or a circled number. The lexicon reads it, or eSpeak NG does; as punctuation it would be left out.
+bool other_number(char32_t c) {
+  return c >= 0x80 && (uni::is_decimal(c) || (c >= 0xBC && c <= 0xBE) || (c >= 0x2150 && c <= 0x215E) || c == 0x2189 ||
+                       (c >= 0x2460 && c <= 0x2473));
+}
+
 std::string punct_tag(const std::vector<SpacyToken>& toks, std::size_t i) {
   const SpacyToken& t = toks[i];
   const sv s = t.text;
@@ -275,7 +282,7 @@ void guess_tags(std::vector<SpacyToken>& toks, const TaggerOptions& options, con
     if (!t.tag.empty()) continue;   // "_SP"
     bool any_digit = false, any_alpha = false;
     for (char32_t c : t.text) {
-      if (uni::is_ascii_digit(c)) any_digit = true;
+      if (uni::is_ascii_digit(c) || other_number(c)) any_digit = true;
       if (uni::is_alpha(c)) any_alpha = true;
     }
     if (!any_alpha && !any_digit) {
