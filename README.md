@@ -9,10 +9,14 @@ processor, with no internet connection. The installer includes the model and all
 American and British English, Spanish, French, Italian, Brazilian Portuguese and Hindi. Kokoro TTS is free
 software under the GNU GPL v3.
 
-It is a sibling of Piper TTS for Windows (SAPI 5 edition) and works the same way. The two can be installed side
-by side: each has its own voice entry, programs and settings.
+It is a sibling of [Piper TTS for Windows (SAPI 5 edition)](https://github.com/unwarymouse/pipertts-sapi5-edition)
+and works the same way. The two can be installed side by side: each has its own voice entry, programs and
+settings. Piper is lighter on the processor; [benchmark.md](benchmark.md) compares them.
 
-<a href="docs/images/voice-tab.png"><img src="docs/images/voice-tab.png" alt="The Voice tab of Kokoro TTS Voice Settings" width="525"></a>
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/voice-tab-light.png">
+  <img src="docs/images/voice-tab.png" alt="The Voice tab of Kokoro TTS Voice Settings" width="525">
+</picture>
 
 ## Install
 
@@ -27,7 +31,8 @@ You need:
 
 Nothing else has to be installed first.
 
-1. Download `KokoroTTS-Setup-1.1.3.exe`.
+1. Download `KokoroTTS-Setup-1.1.3.exe` from the
+   [Releases page](https://github.com/unwarymouse/kokoro-sapi5-edition/releases).
 2. Run it. When Windows asks whether the app may make changes to your device, answer Yes: the voice is
    installed for everyone who uses the computer.
 3. Click Next on each page. On the licence page, choose "I accept the agreement" first. The suggested folder,
@@ -173,6 +178,11 @@ first letters are e Spanish, f French, h Hindi, i Italian and p Brazilian Portug
 
 ### Speech text tab
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/speech-text-tab-light.png">
+  <img src="docs/images/speech-text-tab.png" alt="The Speech text tab of Kokoro TTS Voice Settings" width="525">
+</picture>
+
 These rules change what Kokoro TTS says, never the text a program shows. They are saved in
 `%LOCALAPPDATA%\Kokoro TTS\lexicon.json`. Several of them are for English voices only, as noted.
 
@@ -235,11 +245,20 @@ there; separate two entries with a comma).
 
 ## Performance
 
-Kokoro has 82 million parameters and runs on the processor. On the developer's computer (AMD
-Ryzen 9 9950X3D, 16 cores; measured while it was busy with other work, so these numbers are rough), the voice
-host synthesized speech about five times faster than it plays (it took 0.17 to 0.21 seconds per second of
-speech, with every language), and its first audio for a short sentence came about a quarter of a second after
-the request. A computer with fewer or slower cores is slower; nothing was measured on one.
+Kokoro has 82 million parameters and runs on the processor. Version 1.1.3, measured with the Heart voice on the
+developer's computer (AMD Ryzen 9 9950X3D, 16 cores), with the automatic number of threads:
+
+| | |
+|---|---|
+| Speed | about 7 times faster than it plays |
+| Wait before a 4-word sentence starts | 0.21 seconds |
+| Wait before a 31-word sentence starts | 0.21 seconds with Quick start on Balanced, 1.2 seconds with it off |
+| Processor use while speaking | 38 % of one core on average, none when silent |
+| Memory with the voice loaded | 428 MB |
+
+The time that the program, Windows speech and the sound device add comes on top. A computer with fewer or slower
+cores is slower; nothing was measured on one. [benchmark.md](benchmark.md) has the full results, the method and
+the comparison with Piper TTS.
 
 The voice host uses up to four processor cores (the performance cores, and never every logical processor, so a
 screen reader keeps one) and stays loaded while any program has the voice open and for ten minutes after the
@@ -356,12 +375,18 @@ which the SAPI smoke test needs); Python 3.10 or later; Git; an internet connect
 Git does not hold the model, its voices or misaki's lexicons: `python build.py fetch` downloads them, at the
 revisions and with the SHA-256 hashes pinned in `data/kokoro_downloads.json`, into `downloads\kokoro`.
 
+Clone the repository first:
+
+```
+git clone https://github.com/unwarymouse/kokoro-sapi5-edition.git
+```
+
 From the repository root, in this order (the elevated steps need a command prompt run as administrator):
 
 1. `python build.py fetch`: the pinned inputs: ONNX Runtime 1.32.0, the eSpeak NG source archive (commit
    212928b), doctest, Inno Setup 6.7.3 (unpacked portably into `tools\innosetup`), the Kokoro model, its 41
    voices, `config.json` and misaki's four English lexicons, each checked against its SHA-256.
-2. `python build.py espeak`: unpacks eSpeak NG into `third_party\espeak-ng-src`, applies the source patch of
+2. `python build.py espeak`: unpacks eSpeak NG into `third_party\espeak-ng-src`, applies the source patches of
    `patches\espeak-ng`, builds the static library and `espeak-ng.exe`, then compiles the English dictionary
    again with the dictionary patch of `patches\espeak-ng` applied (no "roman" before a Roman numeral): first
    the unpatched sources, which must give upstream's `en_dict` byte for byte, then the patched ones. The
@@ -405,14 +430,14 @@ Repository layout:
 | `src/host/` | `KokoroSapiHost.exe`, the synthesis host: the Kokoro model on ONNX Runtime, the voices, the tokenizer, eSpeak NG, behind a named pipe |
 | `src/g2p_en/` | the English pronunciation: a C++ port of misaki's rules over its lexicons |
 | `src/settings/` | `KokoroVoiceSettings.exe`, the settings window |
-| `tests/` | unit tests (doctest), the G2P parity test, the Kokoro test, the host test, the samples tool, the SAPI smoke test |
-| `patches/espeak-ng/` | the source patch and the English dictionary patch applied to eSpeak NG |
+| `tests/` | unit tests (doctest), the G2P parity test, the Kokoro test, the host test, the Speak test, the samples tool, the SAPI smoke test |
+| `patches/espeak-ng/` | the source patches and the English dictionary patch applied to eSpeak NG |
 | `data/` | `voices.json`: the voice catalogue; `kokoro_downloads.json`: the pinned model files; `bias/`: the Normalization bias dictionaries, installed as they are; `roman/lists.json`: the Roman numeral rule's word lists, compiled into the engine by `tools/gen_roman_lists.py` |
 | `installer/` | Inno Setup script, the installer's information page, the icon |
-| `tools/` | the installer test, `nvda_switch.ps1`, the icon generator, the bias checker, the host log analyser, the generators of the Roman numeral lists, the Kokoro vocabulary and the G2P tables; `fetch` unpacks Inno Setup here |
+| `tools/` | the installer test, the benchmark, `nvda_switch.ps1`, the icon generator, the bias checker, the host log analyser, the generators of the Roman numeral lists, the Kokoro vocabulary and the G2P tables; `fetch` unpacks Inno Setup here |
 | `LICENSES/` | licence texts installed with the product, and `README.txt` with the exact versions and hashes of every bundled component |
-| `vendor/` | single-header libraries: doctest and nlohmann/json (versions and hashes in `vendor/README.md`) |
-| `docs/` | SAPI 5 research notes, the screenshot above |
+| `vendor/` | libraries kept in git: doctest, nlohmann/json and miniz (versions and hashes in `vendor/README.md`) |
+| `docs/` | SAPI 5 research notes, the screenshots above |
 | `downloads/`, `third_party/`, `build/`, `dist/` | made by the build, not in git |
 
 ## Licence and credits
@@ -435,6 +460,7 @@ It is built on:
   with this project's small patches in `patches/espeak-ng`), GPL v3: https://github.com/espeak-ng/espeak-ng
 - **ONNX Runtime** 1.32.0 by Microsoft, MIT licence: https://github.com/microsoft/onnxruntime
 - **nlohmann/json**, MIT licence: https://github.com/nlohmann/json
+- **miniz** (unpacks the zips Add voice takes), MIT licence: https://github.com/richgel999/miniz
 - **doctest** (tests only, not installed), MIT licence: https://github.com/doctest/doctest
 - **Inno Setup** builds the installer: https://jrsoftware.org/isinfo.php
 
