@@ -10,11 +10,14 @@
 #include <sddl.h>
 #include <tlhelp32.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 #include "host_client.h"
 #include "paths.h"
@@ -418,6 +421,93 @@ int wmain(int argc, wchar_t** argv) {
           std::printf("  A read late: %zu chunks, done %d status %u\n", late.audio.size(), late.got_done ? 1 : 0, late.done.status);
           CHECK(late.got_done && late.done.status == kDoneOk && late.audio.size() == stub_chunks(longtext) && indices_in_order(late),
                 "A still gets all its chunks in order and its DONE");
+      } }
+
+    std::printf("10b. clients take turns: one that queued much holds up another by one request, and is not starved itself\n");
+    { const std::string passage(400, 'a');   // 20 s of audio: 100 chunks of 10 ms of work, 1 s or more
+      constexpr size_t kQueued = 4;
+      // Queues `texts` on `client` at once, then notes when each DONE comes.
+      struct Done { uint32_t id, status; double at; };
+      const auto now_ms = [] {
+          LARGE_INTEGER t{}, f{};
+          QueryPerformanceCounter(&t);
+          QueryPerformanceFrequency(&f);
+          return static_cast<double>(t.QuadPart) * 1000.0 / static_cast<double>(f.QuadPart);
+      };
+      const auto queue_passages = [&](HostClient& client) {
+          std::vector<uint32_t> ids;
+          for (size_t i = 0; i < kQueued; ++i) {
+              SynthRequest r; r.request_id = client.next_request_id(); r.text = passage; r.voice_id = kVoice;
+              if (client.send_synth(r)) ids.push_back(r.request_id);
+          }
+          return ids;
+      };
+      const auto read_dones = [&](HostClient& client, size_t count) {
+          std::vector<Done> out;
+          const ULONGLONG deadline = GetTickCount64() + 60000;
+          while (out.size() < count && GetTickCount64() < deadline) {
+              Frame f; DoneMsg d;
+              const auto st = client.read(f, 500);
+              if (st == PipeStream::ReadStatus::Timeout) continue;
+              if (st != PipeStream::ReadStatus::Ok) break;
+              if (f.type == MsgType::Done && decode_done(f.payload, d)) out.push_back({d.request_id, d.status, now_ms()});
+          }
+          return out;
+      };
+      HostClient a, b; std::wstring e;
+      const bool both = a.connect(loc, 30000, [] { return false; }, e) == HostClient::ConnectResult::Ok &&
+                        b.connect(loc, 30000, [] { return false; }, e) == HostClient::ConnectResult::Ok;
+      CHECK(both, "clients A and B connected");
+      if (both) {
+          const std::vector<uint32_t> ids = queue_passages(a);
+          CHECK(ids.size() == kQueued, "A queued four passages");
+          std::vector<Done> of_a;
+          std::thread reader([&] { of_a = read_dones(a, kQueued); });
+          Sleep(100);   // the host is at A's first
+          CHECK(a.send_cancel(ids.back()), "and took the last one back");
+          const double asked = now_ms();
+          auto quick = synth_and_collect(b, "Hello from the other client.");
+          const double b_at = now_ms();
+          reader.join();
+          CHECK(quick.got_done && quick.done.status == kDoneOk && total_samples(quick) == stub_samples("Hello from the other client."),
+                "B's short text, queued behind them, is done");
+          bool in_order = of_a.size() == kQueued && of_a[0].id == ids[3] && of_a[0].status == kDoneCancelled;
+          for (size_t i = 1; in_order && i < kQueued; ++i) in_order = of_a[i].id == ids[i - 1] && of_a[i].status == kDoneOk;
+          CHECK(in_order, "A's last is cancelled at once, its others are done, in the order it asked for them");
+          if (of_a.size() == kQueued) {
+              std::printf("  B waited %.0f ms; A's passages were done %.0f, %.0f and %.0f ms after B asked\n", b_at - asked,
+                          of_a[1].at - asked, of_a[2].at - asked, of_a[3].at - asked);
+              CHECK(b_at > of_a[1].at - 5 && b_at < of_a[2].at, "B's DONE comes after A's running request and before A's next");
+          }
+          // Now many clients that each come, say one thing and leave, for as long as A has something queued.
+          std::atomic<bool> stop{false};
+          std::mutex mutex;
+          std::vector<double> others;
+          std::atomic<int> unanswered{0};
+          const std::vector<uint32_t> more = queue_passages(a);
+          std::vector<std::thread> crowd;
+          for (int i = 0; i < 6; ++i)
+              crowd.emplace_back([&] {
+                  while (!stop) {
+                      HostClient s; std::wstring problem;
+                      if (s.connect(loc, 30000, [] { return false; }, problem) != HostClient::ConnectResult::Ok) continue;
+                      const auto said = synth_and_collect(s, "Hello.");
+                      if (!said.got_done || said.done.status != kDoneOk) { ++unanswered; continue; }
+                      std::lock_guard lock(mutex);
+                      others.push_back(now_ms());
+                  }
+              });
+          of_a = read_dones(a, kQueued);
+          stop = true;
+          for (std::thread& t : crowd) t.join();
+          size_t most = 0;
+          for (size_t i = 0; i + 1 < of_a.size(); ++i) {
+              const size_t between = static_cast<size_t>(std::count_if(others.begin(), others.end(), [&](double at) { return at > of_a[i].at && at < of_a[i + 1].at; }));
+              std::printf("  between A's passages %zu and %zu: %zu of the others' requests\n", i + 1, i + 2, between);
+              most = std::max(most, between);
+          }
+          CHECK(of_a.size() == kQueued && unanswered == 0, "A's four passages are done, and every other request was answered");
+          CHECK(most >= 1 && most <= 2, "the others got one turn between two of A's (two when the clocks of two readers cross)");
       } }
 
     std::printf("11. the host's pipe admits SYSTEM, the Administrators and this user, and nobody else\n");

@@ -13,7 +13,7 @@ constexpr size_t kTrimFrame = 240;        // 10 ms at 24 kHz
 constexpr float kTrimPeak = 0.005f;        // in full-scale units (|sample| <= 1)
 constexpr size_t kTrimLeadKeep = 1200;    // 50 ms before the first frame of sound
 constexpr size_t kTrimTailKeep = 3600;    // 150 ms after the last one
-// At a QuickStart join inside a phrase (protocol.h kSynthJoinNext, kSynthJoinPrev): together about the silence
+// At a join inside a phrase (protocol.h kSynthJoinNext, kSynthJoinPrev): together about the silence
 // between two words of one phrase.
 constexpr size_t kTrimJoinLeadKeep = 480;    // 20 ms
 constexpr size_t kTrimJoinTailKeep = 1440;   // 60 ms

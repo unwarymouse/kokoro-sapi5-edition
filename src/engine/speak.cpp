@@ -114,7 +114,8 @@ private:
     bool stream_suspect_ = false;          // an abort cut a read short: the stream may sit mid-frame
     HRESULT hr_ = S_OK;
     std::vector<int16_t> slice_;           // one slice with the gain applied
-    size_t pieces_written_ = 0;            // for the debug line
+    size_t pieces_written_ = 0;            // the pieces the host spoke
+    size_t pieces_failed_ = 0;             // the pieces it reported an error for
     bool in_sentence_ = false;             // an earlier piece of the current sentence had its sentence event
 };
 
@@ -586,6 +587,7 @@ SpeakSession::Outcome SpeakSession::speak_piece(size_t k) {
     // is written first; the next piece's top_up fails again and reconnects from there.
     top_up();
     if (r != PieceResult::Ok) {   // cancelled, a host error (logged) or left out: nothing to say, but its bookmarks fire
+        if (r == PieceResult::Error) ++pieces_failed_;
         add_bookmarks_here(p);
         if (p.sentence_end) in_sentence_ = false;
         return Outcome::Done;
@@ -632,6 +634,11 @@ HRESULT SpeakSession::run(const SPVTEXTFRAG* frags) {
     if (outcome == Outcome::Done) outcome = execute();
     if (outcome == Outcome::Done && (site_->GetActions() & SPVES_SKIP) && take_skip()) complete_skip(pieces_.size(), 0);
     if (!in_flight_.empty() || !cancelled_.empty() || stream_suspect_) cancel_outstanding();
+    // Nothing was heard, and not because the listener or the text wanted it so: the host reported an error for what it was
+    // asked (one spoken piece is enough for a success). The program is told, as when the host cannot be reached.
+    if (outcome == Outcome::Done && pieces_failed_ > 0 && pieces_written_ == 0 &&
+        std::none_of(pieces_.begin(), pieces_.end(), [](const Piece& p) { return p.skipped; }))
+        outcome = fail(E_FAIL);
     if (settings_.debug)
         engine_log().log("speak: %zu pieces (%zu written), %llu bytes, %s, %llu ms", pieces_.size(), pieces_written_, bytes_,
                          outcome == Outcome::Done ? "done" : outcome == Outcome::Aborted ? "aborted" : "failed", GetTickCount64() - t0);

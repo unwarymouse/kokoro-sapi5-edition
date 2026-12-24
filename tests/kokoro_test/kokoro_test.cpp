@@ -7,6 +7,8 @@
 #include <doctest.h>
 #include <windows.h>
 #include <bcrypt.h>
+#include <evntrace.h>
+#include <evntcons.h>
 #include <psapi.h>
 #include <algorithm>
 #include <atomic>
@@ -29,9 +31,11 @@
 #include "espeak_g2p.h"
 #include "g2p.h"
 #include "g2p_en.h"
+#include "kokoro_model.h"
 #include "paths.h"
 #include "phonemizer.h"
 #include "protocol.h"
+#include "speak_plan.h"
 #include "synth_backend.h"
 #include "synth_tuning.h"
 #include "text_rules.h"
@@ -687,6 +691,59 @@ TEST_CASE("ranges of years and of thousands are read as two numbers") {
     CHECK(said(L"about 1,000-2,000 people") == said(L"about one thousand - two thousand people"));
 }
 
+// "a, ., b": a mark that stands alone is a pause to Kokoro, and a symbol its G2P does not know is dropped.
+TEST_CASE("spelled out, every punctuation mark is heard: by its name exactly where the voice alone is silent") {
+    std::string error;
+    const auto phonemes = [&](const VoiceInfo& voice, const std::wstring& text) {
+        std::vector<std::string> chunks;
+        REQUIRE_MESSAGE(english_g2p().phonemes(voice, to_utf8(text), chunks, error), error);
+        return joined(chunks);
+    };
+    const auto heard = [](const std::string& ps) {
+        const std::vector<int64_t> ids = tokenize(ps);
+        return !std::all_of(ids.begin(), ids.end(), is_pause_token);
+    };
+    const std::wstring ascii = L".,;:?!()[]{}-_#\"'/\\*+=<>~^|`@&%$";
+    const std::wstring marks = ascii + L"\u2026\u2013\u2014\u201C\u201D\u2018\u2019\u00AB\u00BB\u00BF\u00A1\u2022\u00B7\u00A7\u00B0\u00A9\u00AE"
+                                       L"\u2122\u00A3\u20AC\u00A5\u00A2\u00D7\u00F7\u00B1";
+    std::vector<VoiceInfo> voices;
+    for (const char* id : {"af_heart", "bf_emma", "ef_dora", "ff_siwis", "if_sara", "pf_dora", "hf_alpha"}) voices.push_back(voice_info(id));
+    for (const VoiceInfo& voice : voices) {
+        std::printf("  %s:", voice.language.c_str());
+        for (const wchar_t mark : marks) {
+            const std::wstring c(1, mark);
+            SPVTEXTFRAG f{};
+            f.State.eAction = SPVA_SpellOut;
+            f.State.Volume = 100;
+            f.pTextStart = c.c_str();
+            f.ulTextLen = 1;
+            const std::wstring said = spoken_texts(build_steps(plan_fragments(&f)), TextRules{}, voice.english(), nullptr, voice.language).at(0);
+            const std::string alone = phonemes(voice, c), named = phonemes(voice, said);
+            CAPTURE(voice.language);
+            CAPTURE(to_utf8(c));
+            CAPTURE(to_utf8(said));
+            CHECK(heard(named));
+            CHECK((said == c) == heard(alone));
+            if (said != c) std::printf("  %s %s [%s]", to_utf8(c).c_str(), to_utf8(said).c_str(), named.c_str());
+        }
+        std::printf("\n");
+    }
+    // An added English voice reads through eSpeak NG alone, which says other marks itself: none may be left silent.
+    for (const wchar_t* id : {L"am_tom", L"bf_anna"}) {
+        const VoiceInfo voice = added_voice(id, L"x");
+        for (const wchar_t mark : marks) {
+            const std::wstring c(1, mark);
+            SPVTEXTFRAG f{};
+            f.State.eAction = SPVA_SpellOut;
+            f.State.Volume = 100;
+            f.pTextStart = c.c_str();
+            f.ulTextLen = 1;
+            CAPTURE(to_utf8(c));
+            CHECK(heard(phonemes(voice, spoken_texts(build_steps(plan_fragments(&f)), TextRules{}, true, nullptr, voice.language).at(0))));
+        }
+    }
+}
+
 TEST_CASE("punctuation left over after a cut of a long text is not rendered") {
     // Spanish comes as one chunk; this one is cut in its last run of exclamation marks
     std::string error;
@@ -745,6 +802,102 @@ TEST_CASE("cancel ends a long synthesis quickly, and the next one runs") {
     const Rendered after = render("af_heart", "Still working.");
     CHECK(after.status == proto::kDoneOk);
     CHECK(!after.pcm.empty());
+}
+
+// ---- ONNX Runtime's telemetry ----
+
+namespace {
+// The events ONNX Runtime's provider "Microsoft.ML.ONNXRuntime" writes in this process, by name, from start() to stop():
+// a trace session of the test's own, into a file. start() is false where Windows does not allow it (it takes an
+// administrator, or a member of Performance Log Users).
+class RuntimeTrace {
+public:
+    bool start() {
+        name_ = L"kokoro_test_" + std::to_wstring(GetCurrentProcessId());
+        file_ = (std::filesystem::temp_directory_path() / (name_ + L".etl")).wstring();
+        if (StartTraceW(&session_, name_.c_str(), properties()) != ERROR_SUCCESS) { session_ = 0; return false; }
+        // Waits until the provider, if it is registered in this process by now, has been told.
+        return EnableTraceEx2(session_, &kProvider, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_VERBOSE, ~0ull, 0, 5000, nullptr) == ERROR_SUCCESS;
+    }
+    std::map<std::string, int> stop() {
+        end();
+        EVENT_TRACE_LOGFILEW log{};
+        log.LogFileName = file_.data();
+        log.ProcessTraceMode = PROCESS_TRACE_MODE_EVENT_RECORD;
+        log.EventRecordCallback = [](EVENT_RECORD* e) { static_cast<RuntimeTrace*>(e->UserContext)->take(*e); };
+        log.Context = this;
+        TRACEHANDLE trace = OpenTraceW(&log);
+        REQUIRE(trace != INVALID_PROCESSTRACE_HANDLE);
+        CHECK(ProcessTrace(&trace, 1, nullptr, nullptr) == ERROR_SUCCESS);
+        CloseTrace(trace);
+        DeleteFileW(file_.c_str());
+        return events_;
+    }
+    ~RuntimeTrace() { end(); }
+private:
+    static constexpr GUID kProvider{0x3a26b1ff, 0x7484, 0x7484, {0x74, 0x84, 0x15, 0x26, 0x1f, 0x42, 0x61, 0x4d}};
+    EVENT_TRACE_PROPERTIES* properties() {
+        buffer_.assign(sizeof(EVENT_TRACE_PROPERTIES) + (name_.size() + file_.size() + 2) * sizeof(wchar_t), 0);
+        auto* p = reinterpret_cast<EVENT_TRACE_PROPERTIES*>(buffer_.data());
+        p->Wnode.BufferSize = static_cast<ULONG>(buffer_.size());
+        p->Wnode.Flags = WNODE_FLAG_TRACED_GUID;
+        p->Wnode.ClientContext = 1;
+        p->LogFileMode = EVENT_TRACE_FILE_MODE_SEQUENTIAL;
+        p->LoggerNameOffset = sizeof(EVENT_TRACE_PROPERTIES);
+        p->LogFileNameOffset = static_cast<ULONG>(sizeof(EVENT_TRACE_PROPERTIES) + (name_.size() + 1) * sizeof(wchar_t));
+        std::memcpy(buffer_.data() + p->LogFileNameOffset, file_.c_str(), (file_.size() + 1) * sizeof(wchar_t));
+        return p;
+    }
+    void end() {
+        if (session_) ControlTraceW(session_, nullptr, properties(), EVENT_TRACE_CONTROL_STOP);
+        session_ = 0;
+    }
+    void take(const EVENT_RECORD& e) {
+        if (e.EventHeader.ProcessId != GetCurrentProcessId() || !IsEqualGUID(e.EventHeader.ProviderId, kProvider)) return;
+        std::string name = "(no name)";
+        // TraceLogging's own description: its size, tag bytes up to the first without the high bit, then the name.
+        for (USHORT i = 0; i < e.ExtendedDataCount; ++i) {
+            const auto& item = e.ExtendedData[i];
+            if (item.ExtType != EVENT_HEADER_EXT_TYPE_EVENT_SCHEMA_TL) continue;
+            const char* data = reinterpret_cast<const char*>(static_cast<ULONG_PTR>(item.DataPtr));
+            size_t at = 2;
+            while (at < item.DataSize && (data[at] & 0x80)) ++at;
+            if (++at < item.DataSize) name.assign(data + at, strnlen(data + at, item.DataSize - at));
+        }
+        ++events_[name];
+    }
+    std::wstring name_, file_;
+    std::vector<unsigned char> buffer_;
+    TRACEHANDLE session_ = 0;
+    std::map<std::string, int> events_;
+};
+constexpr GUID RuntimeTrace::kProvider;
+} // namespace
+
+// Kokoro TTS tells nobody what it speaks with. What ONNX Runtime writes while its Env is made comes before the call that
+// turns its telemetry off can be made: the process, the graphics drivers and its own CPU library, not the model.
+TEST_CASE("ONNX Runtime writes no telemetry about the model and its runs") {
+    RuntimeTrace trace;
+    if (!trace.start()) {
+        std::printf("  skipped: a trace session takes an administrator\n");
+        return;
+    }
+    std::string error;
+    {
+        KokoroModel model;
+        REQUIRE_MESSAGE(model.load(join_path(g_model_dir, kModelFileName), module_directory(nullptr), synth_tuning(2), error), error);
+        const std::vector<int64_t> ids = tokenize("h\u0259l\u02c8O.");
+        const std::vector<float> style(kStyleDim, 0.0f);
+        std::vector<float> audio;
+        REQUIRE_MESSAGE(model.run(with_pads(ids), style.data(), 1.0f, audio, error) == KokoroModel::Result::ok, error);
+    }
+    size_t about_the_model = 0;
+    for (const auto& [name, count] : trace.stop()) {
+        const bool from_env = name == "ProcessInfo" || name == "DriverInfo" || name.starts_with("RegisterEpLibrary");
+        std::printf("  %s: %d%s\n", name.c_str(), count, from_env ? " (as the Env is made)" : "");
+        about_the_model += !from_env;
+    }
+    CHECK(about_the_model == 0);
 }
 
 // ---- voices the user added ----
@@ -903,15 +1056,25 @@ TEST_CASE("the backend: voices added beside the model folder") {
         CHECK_FALSE(b->has_voice("am_never"));
         // Held by another program for a moment: the default voice, then its own again, though its files did not change
         add(L"am_held");
-        const HANDLE held = CreateFileW((root / L"voices" / L"am_held" / L"am_held.bin").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-        REQUIRE(held != INVALID_HANDLE_VALUE);
+        add(L"am_held_too");
+        HANDLE held[2]{};
+        for (int i = 0; i < 2; ++i) {
+            const std::wstring id = i == 0 ? L"am_held" : L"am_held_too";
+            held[i] = CreateFileW((root / L"voices" / id / (id + L".bin")).c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+            REQUIRE(held[i] != INVALID_HANDLE_VALUE);
+        }
         const size_t as_default = samples("am_held");
         CHECK(as_default > 12000);
-        CloseHandle(held);
-        CHECK(samples("am_held") == as_default);   // not tried again at once
+        CHECK(samples("am_held_too") == as_default);
+        for (const HANDLE h : held) CloseHandle(h);
+        // Not tried again at once, neither of them, though another voice failed since: a model takes a second to load,
+        // before every sentence of two programs whose voices are both damaged
+        CHECK(samples("am_held") == as_default);
+        CHECK(samples("am_held_too") == as_default);
         Sleep(5500);
         CHECK(samples("am_held") == samples("am_first"));
         CHECK(samples("am_held") != as_default);
+        CHECK(samples("am_held_too") != as_default);
         // A model that loads and does not run: the style input renamed to another row width cannot be made here, so a
         // table whose numbers overflow stands in for it: the audio is not a number
         add(L"am_nan");

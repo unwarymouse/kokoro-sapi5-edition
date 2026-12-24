@@ -31,7 +31,7 @@ You need:
 
 Nothing else has to be installed first.
 
-1. Download `KokoroTTS-Setup-1.1.4.exe` from the
+1. Download `KokoroTTS-Setup-1.1.5.exe` from the
    [Releases page](https://github.com/unwarymouse/kokoro-sapi5-edition/releases).
 2. Run it. When Windows asks whether the app may make changes to your device, answer Yes: the voice is
    installed for everyone who uses the computer.

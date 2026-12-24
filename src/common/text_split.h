@@ -9,8 +9,9 @@ namespace kokoro_sapi {
 
 // UTF-16 code units, relative to the string passed in. sentence_end (split_sentences): false for each part cut
 // from a longer piece but its last, true for a span that ends at a terminator, a line break or the end of the text.
-// join (QuickStart's cuts, speak_plan.h): 1 the next span goes on mid-clause from this one, 2 this one goes on from
-// the span before it, 3 both; the host keeps less silence at such a join (protocol.h kSynthJoinNext, kSynthJoinPrev).
+// join (a cut away from a clause mark, split_sentences' or QuickStart's, speak_plan.h): 1 the next span goes on mid-clause
+// from this one, 2 this one goes on from the span before it, 3 both; the host keeps less silence at such a join
+// (protocol.h kSynthJoinNext, kSynthJoinPrev).
 struct TextSpan { size_t offset; size_t length; bool sentence_end = true; uint8_t join = 0; };
 
 // Per-character cost in "letters", from the Godot Piper project's measurements: a letter, mark, space,
@@ -54,7 +55,8 @@ bool is_combining_mark(wchar_t c);
 // the last space, else hard (taking at least one character, never half a surrogate pair, and moved back to
 // the start of a character when that leaves the part one: not before a combining mark, ZWNJ, ZWJ, variation
 // selector, skin tone or tag, not right after a ZWJ, not between the two regional indicators of a flag);
-// max_weight 0 means no cutting. Every part of a cut piece but the last has sentence_end false.
+// max_weight 0 means no cutting. Every part of a cut piece but the last has sentence_end false. A cut at a space or a
+// hard one, not after a clause mark, sets join 1 on the part before it and 2 on the part after it.
 std::vector<TextSpan> split_sentences(std::wstring_view text, size_t max_weight = 200, std::string_view language = {});
 
 // The early cut of a Speak's first piece (spec 3.4b C). For a piece that weighs more than `over`: the offset just

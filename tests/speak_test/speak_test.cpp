@@ -24,6 +24,8 @@ bool g_lost = false;
 bool g_silent = false;  // the host never answers
 std::vector<int> g_lose_more;      // the host goes away on these requests too (1-based)
 std::string g_poison;              // the host goes away whenever it is asked to say this
+std::string g_answers;             // what the host does with each request, in order: 'e' an ERROR and DONE 2, 'c' DONE 1
+                                   // (cancelled), anything else, and every request after these, its audio
 bool g_stuck_frame = false;        // the host stops in the middle of a frame: a read's timeout, which is for the first
                                    // byte only, no longer ends it (PipeStream::read_frame)
 bool g_hang_second = false;        // only the first request is answered
@@ -55,6 +57,12 @@ bool HostClient::send_synth(const proto::SynthRequest& r) {
         return true;
     }
     if (g_silent || (g_hang_second && n > 1)) return true;
+    const char answer = static_cast<size_t>(n) <= g_answers.size() ? g_answers[static_cast<size_t>(n) - 1] : 'a';
+    if (answer == 'e') g_frames.push_back({proto::MsgType::Error, proto::encode_error({r.request_id, proto::kErrSynthesis, "the model gave nothing"})});
+    if (answer == 'e' || answer == 'c') {
+        g_frames.push_back({proto::MsgType::Done, proto::encode_done({r.request_id, answer == 'e' ? proto::kDoneError : proto::kDoneCancelled})});
+        return true;
+    }
     proto::AudioFrame audio;
     audio.request_id = r.request_id;
     audio.pcm.assign(kPieceSamples, 1000);
@@ -267,6 +275,58 @@ TEST_CASE("a host that dies of everything ends the Speak with an error") {
     g_lose_more.clear();
     CHECK(g_connects <= 4);
     CHECK(s.bytes == 0);
+}
+
+TEST_CASE("a Speak whose every piece the host reported an error for fails, once its bookmarks have fired") {
+    const std::wstring one = L"One one one. ", two = L"Two two two. ", three = L"Three three three.", a = L"a", b = L"b";
+    SPVTEXTFRAG f5 = fragment(SPVA_Bookmark, b);
+    SPVTEXTFRAG f4 = fragment(SPVA_Speak, three); f4.pNext = &f5;
+    SPVTEXTFRAG f3 = fragment(SPVA_Speak, two); f3.pNext = &f4;
+    SPVTEXTFRAG f2 = fragment(SPVA_Bookmark, a); f2.pNext = &f3;
+    SPVTEXTFRAG f1 = fragment(SPVA_Speak, one); f1.pNext = &f2;
+    const auto outcome = [&](const char* answers) {
+        CAPTURE(answers);
+        g_answers = answers;
+        Site s;
+        const HRESULT hr = speak(&f1, s);
+        g_answers.clear();
+        CHECK(g_sent.size() == 3);
+        CHECK(s.bookmarks == std::vector<std::wstring>{L"a", L"b"});
+        CHECK(s.events_in_order);
+        CHECK(s.bytes == static_cast<ULONGLONG>(std::count(answers, answers + 3, 'a')) * kPieceSamples * 2);
+        return hr;
+    };
+    CHECK(outcome("eee") == E_FAIL);
+    CHECK(outcome("ece") == E_FAIL);   // a cancelled piece was not spoken either
+    CHECK(outcome("eea") == S_OK);     // one spoken piece is enough
+    CHECK(outcome("aee") == S_OK);
+    CHECK(outcome("ccc") == S_OK);     // cancelled pieces alone are no failure
+}
+
+TEST_CASE("a Speak that was aborted or skipped, or had nothing to say, does not fail over the host's errors") {
+    g_answers = "eee";
+    Site aborted;
+    aborted.abort_at = 0;
+    CHECK(SUCCEEDED(speak(kThree, aborted)));
+    // The first piece fails; the skip, taken in the silence after it, drops the two others.
+    const std::wstring one = L"One one one.", empty, rest = L"Two two two. Three three three.";
+    SPVTEXTFRAG f3 = fragment(SPVA_Speak, rest);
+    SPVTEXTFRAG f2 = fragment(SPVA_Silence, empty); f2.State.SilenceMSecs = 500; f2.pNext = &f3;
+    SPVTEXTFRAG f1 = fragment(SPVA_Speak, one); f1.pNext = &f2;
+    Site skipped;
+    skipped.skip_at = 1;
+    skipped.skip = 3;
+    CHECK(speak(&f1, skipped) == S_OK);
+    CHECK(skipped.skipped == 3);
+    // A word of 24 letters is left out by the text rules: silent, never sent. Alone it is no failure; beside an error it
+    // is no spoken piece.
+    const std::wstring silent = L"abcdefghijklmnopqrstuvwx";
+    Site nothing;
+    CHECK(speak(silent, nothing) == S_OK);
+    CHECK(g_sent.empty());
+    Site with_error;
+    CHECK(speak(silent + L"\nOne one one.", with_error) == E_FAIL);
+    g_answers.clear();
 }
 
 TEST_CASE("an abort is not held up by a host that stopped in the middle of a frame") {

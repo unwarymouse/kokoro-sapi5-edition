@@ -21,7 +21,8 @@ std::vector<SpelledPart> spelled(const std::wstring& text, size_t max_weight) {
         if (std::iswspace(text[i])) continue;
         const bool pair = is_high_surrogate(text[i]) && i + 1 < text.size() && is_low_surrogate(text[i + 1]);
         const std::wstring_view c = std::wstring_view(text).substr(i, pair ? 2 : 1);
-        const size_t more = text_weight(c) + 2;   // with its ", "
+        size_t more = text_weight(c) + 2;   // with its ", "
+        if (std::iswpunct(text[i])) more = std::max<size_t>(more, 8 + 2);   // said by its name (spelling)
         if (parts.empty()) {
             parts.push_back({std::wstring(c), 0, text.size()});
             weight = more;
@@ -192,8 +193,9 @@ void StepBuilder::flush(bool more_follows, std::wstring_view following) {
         if (const size_t cut = early_cut(piece, early_over_, early_min_side_)) {
             size_t next = cut;
             while (next < piece.size() && is_text_space(piece[next])) ++next;
-            spans.front() = {first.offset, cut, false};
-            spans.insert(spans.begin() + 1, {first.offset + next, first.length - next, first.sentence_end});
+            // After a clause mark: no join at this cut, but the splitter's at either end of the piece stay.
+            spans.front() = {first.offset, cut, false, static_cast<uint8_t>(first.join & 2)};
+            spans.insert(spans.begin() + 1, {first.offset + next, first.length - next, first.sentence_end, static_cast<uint8_t>(first.join & 1)});
         }
     }
     if (ramping_ && no_piece_yet && !spans.empty()) ramp(spans);
@@ -259,7 +261,7 @@ void StepBuilder::ramp(std::vector<TextSpan>& spans) const {
             continue;
         }
         size_t start = 0;   // within the span
-        uint8_t join_prev = 0;
+        uint8_t join_prev = span.join & 2;   // the splitter's own joins stay: this one on the first part, 1 on the last
         for (;;) {
             const std::wstring_view rest = text.substr(span.offset + start, span.length - start);
             const size_t weight = text_weight(rest);
@@ -267,7 +269,7 @@ void StepBuilder::ramp(std::vector<TextSpan>& spans) const {
             const size_t over = prev == 0 ? quick_.first_over : target + target / 2;
             const size_t cut = weight > over ? quick_cut(rest, target, quick_.min_words, quick_.language) : 0;
             if (cut == 0) {
-                out.push_back({span.offset + start, rest.size(), span.sentence_end, join_prev});
+                out.push_back({span.offset + start, rest.size(), span.sentence_end, static_cast<uint8_t>(join_prev | (span.join & 1))});
                 prev = weight;
                 break;
             }
@@ -379,18 +381,85 @@ bool continues(const SpeakStep& before, const SpeakStep& step) {
            before.rate_adj == step.rate_adj && before.volume == step.volume && before.src_offset + before.src_length == step.src_offset;
 }
 
-// A spelled-out text ("c, a, t") as Kokoro's English G2P reads it character by character: alone before a comma or at
-// the end, "a" is the article to it ("uh"; "a." is the letter), and a currency sign is nothing but a unit for every
-// number after it ("$, 5, 2": "five dollars, two dollars").
-std::wstring english_spelling(const std::wstring& text) {
+// What a spelled-out mark or sign is called, for the voices that are silent for it alone: a mark between commas is a
+// pause to Kokoro, and most signs its G2P drops. nullptr: the voice says the sign itself. (A currency sign alone is to
+// the English G2P only a unit for every number after it: "$, 5, 2" as "five dollars, two dollars".) kokoro_test holds
+// the table against every voice's G2P. The names of the other languages are the text-to-speech names of Unicode CLDR 48
+// (common/annotations/es.xml and so on, https://github.com/unicode-org/cldr, Unicode License v3), but a keyword of the
+// same entry for "-" and "'", whose names are longer ("guion menos"), and those of the curly marks for the straight
+// ones; CLDR has none for "(", named after its ")" and "[".
+constexpr std::string_view kMarkLanguages[] = {"en", "es", "fr", "it", "pt", "hi"};
+struct Mark { wchar_t mark; const wchar_t* names[std::size(kMarkLanguages)]; };
+constexpr Mark kMarks[] = {
+    {L'.', {L"dot", L"punto", L"point", L"punto", L"ponto final", L"विराम"}},
+    {L',', {L"comma", L"coma", L"virgule", L"virgola", L"vírgula", L"कॉमा"}},
+    {L';', {L"semicolon", L"punto y coma", L"point-virgule", L"punto e virgola", L"ponto e vírgula", L"सेमीकोलन"}},
+    {L':', {L"colon", L"dos puntos", L"deux-points", L"due punti", L"dois pontos", L"कोलन"}},
+    {L'?', {L"question mark", L"interrogación de cierre", L"point d'interrogation", L"punto interrogativo", L"ponto de interrogação", L"प्रश्नवाचक चिह्न"}},
+    {L'!', {L"exclamation mark", L"exclamación de cierre", L"point d'exclamation", L"punto esclamativo", L"ponto de exclamação", L"विस्मयादिबोधक चिह्न"}},
+    {L'(', {L"open parenthesis", L"paréntesis de apertura", L"parenthèse ouvrante", L"parentesi di apertura", L"parêntese de abertura", L"खुला कोष्ठक"}},
+    {L')', {L"close parenthesis", L"paréntesis de cierre", L"parenthèse fermante", L"parentesi di chiusura", L"parêntese de fechamento", L"बंद कोष्ठक"}},
+    {L'[', {L"open bracket", L"corchete de apertura", L"crochet ouvrant", L"parentesi quadra aperta", L"colchete quadrado de abertura", L"खुला वर्ग कोष्ठक"}},
+    {L']', {L"close bracket", L"corchete de cierre", L"crochet fermant", L"parentesi quadra chiusa", L"colchete quadrado de fechamento", L"बंद वर्ग ब्रेकेट"}},
+    {L'{', {L"open brace", L"llave de apertura", L"accolade ouvrante", L"parentesi graffa aperta", L"chave de abertura", L"खुला कर्ली ब्रेकेट"}},
+    {L'}', {L"close brace", L"llave de cierre", L"accolade fermante", L"parentesi graffa chiusa", L"chave de fechamento", L"बंद कर्ली ब्रेकेट"}},
+    {L'-', {L"hyphen", L"guion", L"trait d'union", L"trattino", L"hífen", L"हाइफ़न"}},
+    {L'_', {L"underscore", L"guion bajo", L"trait de soulignement", L"trattino basso", L"traço baixo", L"नीचे लाइन"}},
+    {L'#', {L"hash", nullptr, L"symbole dièse", nullptr, L"cerquilha", nullptr}},
+    {L'"', {L"quote", L"comillas", L"guillemet", L"virgolette", L"aspas", L"कोट"}},
+    {L'\'', {L"apostrophe", L"apóstrofo", L"apostrophe", L"apostrofo", L"apóstrofo", L"अपॉस्ट्रॉफ़ी"}},
+    {L'/', {nullptr, nullptr, L"slash", nullptr, L"barra", nullptr}},
+    {L'\\', {L"backslash", L"barra invertida", L"antislash", nullptr, L"barra inversa", nullptr}},
+    {L'=', {nullptr, nullptr, L"égal", nullptr, nullptr, nullptr}},
+    {L'<', {L"less than", L"menor que", L"inférieur à", L"minore", L"menor que", L"इससे छोटा"}},
+    {L'>', {L"greater than", L"mayor que", L"supérieur à", L"maggiore", L"maior que", L"इस से बड़ा"}},
+    {L'~', {L"tilde", nullptr, nullptr, nullptr, L"til", nullptr}},
+    {L'^', {L"caret", nullptr, L"accent circonflexe", L"accento circonflesso", L"acento circunflexo", L"स्वरित स्वरोच्चारण"}},
+    {L'|', {L"vertical bar", L"línea vertical", L"ligne verticale", L"linea verticale", L"linha vertical", L"ऊर्ध्वाधर रेखा"}},
+    {L'`', {L"backtick", L"acento grave", L"accent grave", L"accento grave", L"acento grave", L"मंद स्वरोच्चारण"}},
+    {L'$', {L"dollar", nullptr, nullptr, nullptr, nullptr, nullptr}},
+    {L'£', {L"pound", nullptr, nullptr, nullptr, nullptr, L"पाउंड"}},
+    {L'€', {L"euro", nullptr, nullptr, nullptr, nullptr, L"यूरो"}},
+    {L'…', {L"ellipsis", L"puntos suspensivos", L"points de suspension", L"puntini di sospensione", L"reticências", L"एलिप्सिस"}},
+    {L'–', {L"en dash", L"guion corto", L"tiret demi-cadratin", L"trattino corto", L"meia-risca", L"एन डैश"}},
+    {L'—', {L"em dash", L"raya", L"tiret cadratin", L"trattino lungo", L"travessão", L"एम डैश"}},
+    {L'“', {L"open quote", L"comillas dobles izquierdas", L"guillemet droit gauche", L"virgolette a sinistra", L"aspas esquerdas", L"बायां कोट चिह्न"}},
+    {L'”', {L"close quote", L"comillas dobles derechas", L"guillemet droit droit", L"virgolette a destra", L"aspas direitas", L"दायां कोट चिह्न"}},
+    {L'‘', {L"open single quote", L"apóstrofo izquierdo", L"apostrophe gauche", L"virgoletta a sinistra", L"apóstrofo esquerdo", L"बायां अपॉस्ट्रॉफ़ी"}},
+    {L'’', {L"close single quote", L"apóstrofo derecho", L"apostrophe droite", L"virgoletta a destra", L"apóstrofo direito", L"दायां अपॉस्ट्रॉफ़ी"}},
+    {L'«', {L"left angle quote", L"comillas latinas de apertura", L"guillemet gauche", L"virgolette basse doppie aperte", L"aspas em linha para a esquerda", L"बायां ग्युमेट"}},
+    {L'»', {L"right angle quote", L"comillas latinas de cierre", L"guillemet droit", L"virgolette basse doppie chiuse", L"aspas em linha para a direita", L"दायां ग्युमेट"}},
+    {L'¿', {L"inverted question mark", L"interrogación de apertura", L"point d'interrogation inversé", L"punto interrogativo al contrario", L"ponto de interrogação invertido", L"उल्टा प्रश्नवाचक चिह्न"}},
+    {L'¡', {L"inverted exclamation mark", L"exclamación de apertura", L"point d'exclamation inversé", L"punto esclamativo al contrario", L"ponto de exclamação invertido", L"उलटा विस्मयबोधक चिह्न"}},
+    {L'•', {L"bullet", L"bolo", L"puce", L"punto elenco", L"ponto lista", L"बुलेट"}},
+    {L'·', {L"middle dot", nullptr, nullptr, L"punto mediano", nullptr, L"मध्य डॉट"}},
+    {L'§', {L"section sign", nullptr, L"section", nullptr, nullptr, L"सेक्शन"}},
+    {L'°', {nullptr, nullptr, nullptr, nullptr, nullptr, L"डिग्री"}},
+    {L'©', {L"copyright", nullptr, nullptr, nullptr, nullptr, nullptr}},
+    {L'®', {L"registered", nullptr, nullptr, nullptr, nullptr, nullptr}},
+    {L'™', {L"trademark", nullptr, nullptr, nullptr, nullptr, nullptr}},
+    {L'¥', {L"yen", L"yen", nullptr, L"simbolo dello yen", nullptr, L"येन"}},
+    {L'¢', {L"cent", L"céntimo", nullptr, L"centesimo", nullptr, L"सेंट"}},
+    {L'×', {L"multiplication sign", L"signo de multiplicación", nullptr, L"segno di moltiplicazione", nullptr, L"गुणा का चिह्न"}},
+    {L'÷', {L"division sign", L"signo de división", nullptr, L"segno di divisione", nullptr, L"भाग चिह्न"}},
+    {L'±', {L"plus minus", nullptr, nullptr, nullptr, nullptr, nullptr}},
+};
+
+// A spelled-out text ("c, a, t") as the voice reads it character by character: the marks it is silent for by their
+// names, and for an English voice "a" as "a.": alone before a comma or at the end it is the article ("uh").
+std::wstring spelling(const std::wstring& text, bool english_voice, std::string_view language) {
+    const std::string_view primary = english_voice ? kMarkLanguages[0] : language.substr(0, language.find('-'));
+    const size_t column = static_cast<size_t>(std::find_if(std::begin(kMarkLanguages), std::end(kMarkLanguages), [&](std::string_view code) {
+        return primary.size() == code.size() && std::equal(primary.begin(), primary.end(), code.begin(), [](char a, char b) { return (a | 0x20) == b; });
+    }) - std::begin(kMarkLanguages));
+    if (column == std::size(kMarkLanguages)) return text;   // a language without names
     std::wstring out;
     for (size_t at = 0; at < text.size();) {
         const size_t end = std::min(text.find(L", ", at + 1), text.size());   // at + 1: the character may be a comma
         const std::wstring_view c = std::wstring_view(text).substr(at, end - at);
-        if (c == L"a" || c == L"A") out.append(c).append(L".");
-        else if (c == L"$") out += L"dollar";
-        else if (c == L"\u00A3") out += L"pound";
-        else if (c == L"\u20AC") out += L"euro";
+        const auto mark = std::find_if(std::begin(kMarks), std::end(kMarks), [&](const Mark& m) { return c.size() == 1 && c[0] == m.mark; });
+        if (english_voice && (c == L"a" || c == L"A")) out.append(c).append(L".");
+        else if (mark != std::end(kMarks) && mark->names[column]) out += mark->names[column];
         else out += c;
         if (end == text.size()) break;
         out += L", ";
@@ -408,7 +477,7 @@ std::vector<std::wstring> spoken_texts(const std::vector<SpeakStep>& steps, cons
         if (steps[i].kind != SpeakStep::Kind::Piece) continue;
         if (i == 0 || !continues(steps[i - 1], steps[i])) run = RunState{};
         said[i] = apply_text_rules(steps[i].text, rules, english_voice, &run, bias, language);
-        if (steps[i].spell_out && english_voice) said[i] = english_spelling(said[i]);
+        if (steps[i].spell_out) said[i] = spelling(said[i], english_voice, language);
     }
     return said;
 }

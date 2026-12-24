@@ -276,6 +276,22 @@ TEST_CASE("sentence_end: only the parts cut from a long piece are not sentence e
     CHECK(two_values.sentence_end);
 }
 
+TEST_CASE("join: a cut away from a clause mark goes on mid-phrase, one after a clause mark does not") {
+    const auto joins = [](std::wstring_view text, size_t max_weight) {
+        std::vector<int> out;
+        for (const TextSpan& s : split_sentences(text, max_weight)) out.push_back(s.join);
+        return out;
+    };
+    using Joins = std::vector<int>;
+    CHECK(joins(L"aaaa bbbb cccc dddd eeee", 9) == Joins{1, 3, 2});          // at spaces: 1 before the cut, 2 after it
+    CHECK(joins(L"aaaa, bbbb cccc, dddd", 12) == Joins{0, 0, 0});            // after commas
+    CHECK(joins(L"aaaa bbbb cccc, dddd", 9) == Joins{1, 2, 0});              // one of each
+    CHECK(joins(std::wstring(25, L'x'), 10) == Joins{1, 3, 2});              // hard cuts
+    CHECK(joins(L"aaaa bbbb cccc. dddd eeee.", 9) == Joins{1, 2, 1, 2});     // a sentence end is no join
+    CHECK(joins(L"aaaa bbbb\ncccc", 9) == Joins{0, 0});
+    CHECK(joins(L"aaaa bbbb cccc", 0) == Joins{0});
+}
+
 TEST_CASE("early_cut: after the first clause of a long first piece") {
     const std::wstring s = L"When the download has finished, open the folder and run the installer.";
     REQUIRE(text_weight(s) == 70);

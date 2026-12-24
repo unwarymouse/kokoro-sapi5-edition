@@ -1,4 +1,5 @@
 #include "server.h"
+#include <algorithm>
 #include <chrono>
 
 namespace kokoro_sapi::host {
@@ -335,6 +336,7 @@ void Server::cancel_jobs_of(const Connection* conn, uint32_t request_id) {
 }
 
 void Server::worker() {
+    std::weak_ptr<Connection> served;   // the client of the last job; never locked, so no connection ends under queue_mutex_
     for (;;) {
         Job job;
         {
@@ -342,8 +344,15 @@ void Server::worker() {
             queue_cv_.wait(lock, [this] { return stopping_ || !queue_.empty(); });
             if (stopping_) return;
             synth_.reset_cancel();   // under the queue lock: a cancel_jobs_of for the previous job cannot land after it
-            job = std::move(queue_.front());
-            queue_.pop_front();
+            // The clients take turns: the oldest job of another client than the last one's, else the oldest of all. Each
+            // client's jobs keep their order, and the front one is passed over at most once.
+            auto next = std::find_if(queue_.begin(), queue_.end(), [&](const Job& j) {
+                return j.conn.owner_before(served) || served.owner_before(j.conn);
+            });
+            if (next == queue_.end()) next = queue_.begin();
+            job = std::move(*next);
+            queue_.erase(next);
+            served = job.conn;
             current_cancel_ = job.cancelled;
             current_conn_ = job.conn.get();
             current_id_ = job.req.request_id;

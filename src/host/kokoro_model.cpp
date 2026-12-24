@@ -93,6 +93,11 @@ bool KokoroModel::load(const std::wstring& model_path, const std::wstring& runti
         m.version = base->GetVersionString();
         m.threads = std::max(tuning.threads, 1);
         m.env = std::make_unique<Ort::Env>(ORT_LOGGING_LEVEL_ERROR, "kokoro");
+        // ONNX Runtime writes Windows trace events, which Windows may collect for Microsoft, about each model (its file's
+        // name, its metadata) and each run. Off from here on. Four are written while the Env is made, before the call can
+        // be: the processor and memory, the graphics drivers, and the start and end of registering its CPU library. A
+        // trace session that starts later turns them on again (its provider callback) until the next model loads.
+        m.env->DisableTelemetryEvents();
         Ort::SessionOptions options;
         options.SetIntraOpNumThreads(m.threads);
         options.SetInterOpNumThreads(1);

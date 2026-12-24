@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <exception>
+#include <map>
 #include <mutex>
 #include <new>
 #include <set>
@@ -198,11 +199,10 @@ private:
     }
 
     void added_failed(const std::wstring& id, unsigned long long stamp, const std::string& error) {
-        const bool again = failed_id_ == id && failed_stamp_ == stamp;
-        retry_ms_ = again ? std::min(retry_ms_ * 2, kMaxRetryMs) : kRetryMs;
-        failed_id_ = id;
-        failed_stamp_ = stamp;
-        failed_at_ = GetTickCount64();
+        const auto before = failures_.find(id);
+        const bool again = before != failures_.end() && before->second.stamp == stamp;
+        const ULONGLONG retry_ms = again ? std::min(before->second.retry_ms * 2, kMaxRetryMs) : kRetryMs;
+        failures_[id] = {stamp, GetTickCount64(), retry_ms};
         global_log().log("the added voice %ls cannot speak, the default voice does instead: %s", id.c_str(), error.c_str());
     }
 
@@ -214,7 +214,9 @@ private:
             added_used_ = GetTickCount64();   // only for a voice that speaks: one that fails must not keep another's model
             return true;
         }
-        if (failed_id_ == v.id && failed_stamp_ == stamp && GetTickCount64() - failed_at_ < retry_ms_) return false;
+        // Kept when the model loads: it may still fail to run (synthesize_impl).
+        const auto failed = failures_.find(v.id);
+        if (failed != failures_.end() && failed->second.stamp == stamp && GetTickCount64() - failed->second.at < failed->second.retry_ms) return false;
         const LARGE_INTEGER t0 = now_ticks();
         auto fresh = std::make_unique<AddedVoice>();
         std::string error;
@@ -308,7 +310,7 @@ private:
             }
             if (r == KokoroModel::Result::cancelled || halted()) return proto::kDoneCancelled;
             if (r == KokoroModel::Result::error) return proto::kDoneError;
-            // A QuickStart join (protocol.h): the first run's start or the last run's end goes on from or into another
+            // A join (protocol.h): the first run's start or the last run's end goes on from or into another
             // piece mid-phrase, so less silence stays there.
             const size_t lead = run == 0 && (flags & proto::kSynthJoinPrev) ? kTrimJoinLeadKeep : kTrimLeadKeep;
             const size_t tail = run + 1 == pieces.size() && (flags & proto::kSynthJoinNext) ? kTrimJoinTailKeep : kTrimTailKeep;
@@ -337,9 +339,10 @@ private:
     std::unique_ptr<KokoroModel> stock_;      // Kokoro's own model, for every voice of voices.json
     std::unique_ptr<AddedVoice> added_;       // the added voice that spoke last
     ULONGLONG stock_used_ = 0, added_used_ = 0;
-    std::wstring failed_id_;                  // the added voice that failed last, its files then, and when
-    unsigned long long failed_stamp_ = 0;
-    ULONGLONG failed_at_ = 0, retry_ms_ = kRetryMs;
+    // The added voices that failed, by id, for two programs may each speak with one: its files then, when, and how long
+    // it is left alone from then on.
+    struct Failure { unsigned long long stamp = 0; ULONGLONG at = 0, retry_ms = kRetryMs; };
+    std::map<std::wstring, Failure> failures_;
     mutable std::set<std::string> seen_added_;   // the added voices that requests named while they were there
     VoiceStore voices_;
     G2P g2p_;

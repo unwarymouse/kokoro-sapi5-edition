@@ -62,10 +62,13 @@ private:
     void serve(std::shared_ptr<Connection> conn);           // one thread per connection (plus its writer)
     bool answer_hello(Connection& conn, const std::vector<uint8_t>& payload);   // false: close the connection
     void queue_synth(const std::shared_ptr<Connection>& conn, const std::vector<uint8_t>& payload);
-    // The single synthesis thread. It clears the backend's cancel (ISynthBackend::reset_cancel) under queue_mutex_ as
-    // it takes a job; cancel_jobs_of flags the running job and calls ISynthBackend::cancel under the same lock, so a cancel
-    // ends the inference of the job it was meant for and never the next one (spec 3.4b B). Every way a job ends early
-    // comes through cancel_jobs_of: a CANCEL, and the end of serve() (its client gone, or abandoned by stop_all).
+    // The single synthesis thread. Clients take turns: after a job it takes the oldest queued one of another client, else
+    // the front one, so one client that queued much holds up another's sentence only by the job that is running. The front
+    // job is passed over at most once: nobody starves. The thread clears the backend's cancel (ISynthBackend::reset_cancel)
+    // under queue_mutex_ as it takes a job; cancel_jobs_of flags the running job and calls ISynthBackend::cancel under the
+    // same lock, so a cancel ends the inference of the job it was meant for and never the next one (spec 3.4b B). Every way
+    // a job ends early comes through cancel_jobs_of: a CANCEL, and the end of serve() (its client gone, or abandoned by
+    // stop_all).
     void worker();
     void process(const Job& job);
     void cancel_jobs_of(const Connection* conn, uint32_t request_id /*0 = all*/);

@@ -9,9 +9,9 @@ namespace kokoro_sapi::proto {
 constexpr uint32_t kProtocolVersion = 2;
 constexpr uint32_t kOutputSampleRate = 24000;   // Kokoro's own rate, and what the engine gives SAPI
 constexpr uint32_t kMaxPayload = 64u * 1024u * 1024u;
-// SynthRequest flags. A piece QuickStart cut from a sentence away from a clause mark (speak_plan.h): its audio goes on
-// into the next piece's (JoinNext) or on from the one before (JoinPrev), so the host keeps only a short stretch of
-// silence at that end, as within a phrase.
+// SynthRequest flags. A piece cut from a sentence away from a clause mark, by QuickStart or because the sentence is too
+// long for one (speak_plan.h): its audio goes on into the next piece's (JoinNext) or on from the one before (JoinPrev),
+// so the host keeps only a short stretch of silence at that end, as within a phrase.
 constexpr uint32_t kSynthJoinNext = 1;
 constexpr uint32_t kSynthJoinPrev = 2;
 constexpr size_t kHeaderSize = 8;   // u32 payload_length, u32 type, little-endian

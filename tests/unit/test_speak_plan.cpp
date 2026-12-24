@@ -1,5 +1,6 @@
 #include <doctest.h>
 #include <string>
+#include "bias.h"
 #include "protocol.h"
 #include "speak_plan.h"
 
@@ -50,6 +51,12 @@ TEST_CASE("a long spell-out fragment becomes parts of at most 200, each with its
     for (const SpeakStep& s : build_steps(plan)) { CHECK(s.spell_out); CHECK_FALSE(s.sentence_end); }
     SPVTEXTFRAG blank = frag(SPVA_SpellOut, L"  ", 0);
     CHECK(plan_fragments(&blank).empty());
+    // A punctuation mark is said by its name, a word or two: as many to a part as take about as long to say.
+    const std::wstring marks(100, L')');
+    SPVTEXTFRAG m = frag(SPVA_SpellOut, marks.c_str(), 0);
+    const auto named = plan_fragments(&m);
+    CHECK(named.size() == 5);
+    for (const std::wstring& said : spoken_texts(build_steps(named), TextRules{}, true)) CHECK(said.size() <= 400);
 }
 
 TEST_CASE("empty, whitespace and unknown-tag fragments carry no speech") {
@@ -407,9 +414,46 @@ TEST_CASE("spoken_texts: a spelled-out piece says the letter A and currency sign
     CHECK(say(L"a", true) == L"a.");
     CHECK(say(L"cAt", true) == L"c, A., t");
     CHECK(say(L"$5\u20AC", true) == L"dollar, 5, euro");
-    CHECK(say(L",a,", true) == L",, a., ,");
+    CHECK(say(L",a,", true) == L"comma, a., comma");
     CHECK(say(L"cat$", false) == L"c, a, t, $");
     CHECK(spoken_texts(build_steps({text_item(L"a", 0)}), TextRules{}, true).at(0) == L"a");   // not spelled out
+}
+
+// The voices say nothing at all for most punctuation marks that stand alone (kokoro_test asks the G2P which).
+TEST_CASE("spoken_texts: a spelled-out piece names the punctuation marks its voice is silent for") {
+    const auto say = [](const std::wstring& text, const char* language, const TextRules& rules = {}, const BiasDictionary* bias = nullptr) {
+        SPVTEXTFRAG f = frag(SPVA_SpellOut, text.c_str(), 0);
+        std::wstring all;   // the parts of a long one, one after the other
+        for (const std::wstring& part : spoken_texts(build_steps(plan_fragments(&f)), rules, language[0] == 'e' && language[1] == 'n', bias, language))
+            all.append(all.empty() ? L"" : L", ").append(part);
+        return all;
+    };
+    CHECK(say(L"v1.1.4", "en-US") == L"v, 1, dot, 1, dot, 4");
+    CHECK(say(L"C:\\a_b", "en-GB") == L"C, colon, backslash, a., underscore, b");
+    CHECK(say(L", ,,", "en-US") == L"comma, comma, comma");                              // the separator's own characters
+    CHECK(say(L"x+y=z*2/3&4@%", "en-US") == L"x, +, y, =, z, *, 2, /, 3, &, 4, @, %");   // these it says itself
+    CHECK(say(L"a.b", "es-ES") == L"a, punto, b");
+    CHECK(say(L"a#b/c", "es-ES") == L"a, #, b, /, c");
+    CHECK(say(L"a#b/c", "fr-FR") == L"a, symbole di\u00e8se, b, slash, c");
+    CHECK(say(L"?", "it-IT") == L"punto interrogativo");
+    CHECK(say(L"_", "pt-BR") == L"tra\u00e7o baixo");
+    CHECK(say(L",", "hi-IN") == L"\u0915\u0949\u092e\u093e");
+    CHECK(say(L"a.b", "xx") == L"a, ., b");                                              // a language without names
+    // The rules before it leave a lone mark as it is, and a replacement of the user's wins.
+    const std::wstring marks = L".,;:?!()[]{}-_#\"'\\<>~^|`";
+    BiasDictionary common;
+    std::string error;
+    REQUIRE_MESSAGE(load_bias_file(TEST_REPO_ROOT L"\\data\\bias\\common.json", common, &error), error);
+    CHECK(say(marks, "en-US", {}, &common) ==
+          L"dot, comma, semicolon, colon, question mark, exclamation mark, open parenthesis, close parenthesis, open bracket, "
+          L"close bracket, open brace, close brace, hyphen, underscore, hash, quote, apostrophe, backslash, less than, "
+          L"greater than, tilde, caret, vertical bar, backtick");
+    TextRules own;
+    own.replacements = {{L"#", L"number sign", false}};
+    CHECK(say(L"#1.", "en-US", own) == L"number sign, 1, dot");
+    // Text that is not spelled out stays as it is.
+    for (const wchar_t* text : {L".", L"#", L"a, ., b", L"Wait - what?"})
+        CHECK(spoken_texts(build_steps({text_item(text, 0)}), TextRules{}, true, nullptr, "en-US").at(0) == text);
 }
 
 TEST_CASE("build_steps: the early cut applies to a Speak's first piece only") {
@@ -534,6 +578,42 @@ TEST_CASE("plan_sentence_skip: spell-out, silent and skipped pieces") {
     CHECK(after_earlier.drop.empty()); CHECK(after_earlier.skipped == 1);   // resumes at the third piece
     const SkipPlan two_after = plan_sentence_skip(s, 1, true, 2);
     CHECK(two_after.drop == std::vector<size_t>{2}); CHECK(two_after.skipped == 2);
+}
+
+TEST_CASE("build_steps: the splitter's cuts away from a clause mark are joins, whatever cuts the first part further") {
+    const auto words = [](std::initializer_list<int> before_and) {   // words of 6 with their space, "and" after each count
+        std::wstring text;
+        for (const int n : before_and) {
+            for (int i = 0; i < n; ++i) text += L"river ";
+            text += L"and ";
+        }
+        return text + L"river river.";
+    };
+    size_t cut_further = 0;
+    for (const std::wstring& text : {words({70}), words({5, 21, 60}), words({5, 21, 6, 27, 60}), L"First, " + words({60})}) {
+        const size_t uncut = build_steps({text_item(text.c_str(), 0)}).size();
+        for (const int level : {0, 1, 2}) {
+            CAPTURE(text); CAPTURE(level);
+            const auto steps = build_steps({text_item(text.c_str(), 0)}, 200, quick_start_cut(level, "en-US"));
+            REQUIRE(steps.size() >= 3);
+            cut_further += steps.size() > uncut;
+            for (size_t i = 0; i < steps.size(); ++i) {
+                CAPTURE(i);
+                const bool joins_next = i + 1 < steps.size() && steps[i].text.back() != L',';
+                const bool joins_prev = i > 0 && steps[i - 1].text.back() != L',';
+                CHECK(((steps[i].synth_flags & proto::kSynthJoinNext) != 0) == joins_next);
+                CHECK(((steps[i].synth_flags & proto::kSynthJoinPrev) != 0) == joins_prev);
+            }
+        }
+    }
+    CHECK(cut_further >= 6);
+    // The end of a sentence and a break of the run are no joins.
+    const std::wstring two = words({40}) + L" Then stop.";
+    const auto after = build_steps({text_item(two.c_str(), 0), text_item(L"More", 400, 5)});
+    REQUIRE(after.size() == 4);
+    CHECK(after[1].synth_flags == proto::kSynthJoinPrev);
+    CHECK(after[2].synth_flags == 0);
+    CHECK(after[3].synth_flags == 0);
 }
 
 TEST_CASE("build_steps with QuickStart: short, then longer parts of one sentence, offsets kept, joins flagged") {

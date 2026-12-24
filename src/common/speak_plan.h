@@ -44,20 +44,20 @@ struct SpeakStep {
     bool last_in_plan = false;    // Piece: nothing speakable follows in this Speak (no later Piece)
     std::vector<BookmarkAt> bookmarks;   // Piece: bookmarks that fall inside or at the end of this piece; Silence: before or after it
     ULONG silence_ms = 0;         // Silence
-    uint32_t synth_flags = 0;     // Piece: protocol.h kSynthJoinNext / kSynthJoinPrev, for a QuickStart cut away from a clause mark
+    uint32_t synth_flags = 0;     // Piece: protocol.h kSynthJoinNext / kSynthJoinPrev, for a cut away from a clause mark
     std::vector<SourceSpan> sources;     // Piece: where its characters come from (source_range reads them)
 };
 
 // The plan as steps. Consecutive Text items that are not spell_out and share rate_adj and volume form one run, cut
-// with split_sentences(run, max_weight) into Pieces (sentence_end from the split). Their texts are joined as they are,
-// except that a space goes between two that meet without whitespace (SAPI drops the whitespace after a tag, so
-// "<emph>very</emph> big" arrives as "very", "big"), unless the second starts with , . ; : ! ? ) ] } or an ellipsis or
-// a CJK comma, full stop, exclamation or question mark. A Bookmark does not break a run; a Silence (a Silence step), a
-// spell_out Text (a Piece of its own, sentence_end false: the next run's own sentence end carries the pause) and a
-// change of rate_adj or volume do. The last piece of a run that is broken that way keeps sentence_end only when the
-// run ended a sentence there (a terminator or a line break). last_in_plan: no Piece follows. Offsets: a piece's
-// src_offset is where its first character came from, and src_length reaches to the end of its last one (markup
-// between two fragments included).
+// with split_sentences(run, max_weight) into Pieces (sentence_end and synth_flags from the split). Their texts are
+// joined as they are, except that a space goes between two that meet without whitespace (SAPI drops the whitespace
+// after a tag, so "<emph>very</emph> big" arrives as "very", "big"), unless the second starts with , . ; : ! ? ) ] }
+// or an ellipsis or a CJK comma, full stop, exclamation or question mark. A Bookmark does not break a run; a Silence
+// (a Silence step), a spell_out Text (a Piece of its own, sentence_end false: the next run's own sentence end
+// carries the pause) and a change of rate_adj or volume do. The last piece of a run that is broken that way keeps
+// sentence_end only when the run ended a sentence there (a terminator or a line break). last_in_plan: no Piece
+// follows. Offsets: a piece's src_offset is where its first character came from, and src_length reaches to the end
+// of its last one (markup between two fragments included).
 // Bookmarks keep their order. One in a run goes to the piece whose [offset, offset + length] holds it (char_offset
 // relative to the piece), one in the whitespace before a piece to that piece at 0, one after the run's last piece to
 // that piece at its length. One in a run without pieces goes to the start of the next step (a piece at 0, a silence
@@ -65,14 +65,16 @@ struct SpeakStep {
 // plan without steps drops them (Speak queues the bookmarks of a plan without speech itself).
 // With `early_over` > 0 the plan's first piece (no Piece step before it, spell-out pieces included) is cut at
 // `early_cut(text, early_over, early_min_side)` when that is not 0: the first part has `sentence_end` false, the rest
-// follows as the next piece with the sentence end the whole piece had (spec 3.4b C).
+// follows as the next piece with the sentence end the whole piece had (spec 3.4b C). A join of split_sentences at
+// either end of that piece stays there.
 std::vector<SpeakStep> build_steps(const std::vector<PlanItem>& plan, size_t max_weight = 200, size_t early_over = 0,
                                    size_t early_min_side = 20);
 // The same with QuickStart's ramp (text_split.h QuickStartCut; first_over 0: no cut at all): the plan's first piece
 // heavier than first_over is cut by quick_cut at about first_target, and from then on each piece heavier than 1.5
 // times its target (growth times the weight of the piece before it) is cut too, until the piece before weighs
 // max_weight / growth or more. Every part but the last of a sentence has sentence_end false; a cut not after a clause
-// mark sets kSynthJoinNext on the part before it and kSynthJoinPrev on the part after it. Only the plan's first run
+// mark sets kSynthJoinNext on the part before it and kSynthJoinPrev on the part after it, as split_sentences' own cuts
+// do, whose joins stay on the first and the last part of what is cut again. Only the plan's first run
 // (the text before any silence, spell-out, or change of rate or volume) is cut this way. quick.language (the voice's)
 // also goes to split_sentences for every run, whatever the level ("Sr. Ruiz" is one sentence for a Spanish voice).
 std::vector<SpeakStep> build_steps(const std::vector<PlanItem>& plan, size_t max_weight, const QuickStartCut& quick);
@@ -110,8 +112,9 @@ SourceRange source_range(const SpeakStep& piece, size_t char_offset, size_t leng
 // long by the end of its first piece is skipped in both pieces. Any other
 // piece, and every Speak, starts with a fresh RunState.
 // `language`: the voice's (BCP-47), for apply_text_rules.
-// For an English voice a spelled-out piece names its letters and currency signs so that the English G2P reads them as
-// such: "a" as "a." (else the article "uh"), "$" as "dollar" (likewise the pound and euro signs).
+// A spelled-out piece names each punctuation mark and sign the voice is silent for when it stands alone, in the voice's
+// language ("dot", "punto"; a language without names keeps its marks); for an English voice "a" becomes "a." (else the
+// article "uh").
 std::vector<std::wstring> spoken_texts(const std::vector<SpeakStep>& steps, const TextRules& rules, bool english_voice,
                                        const BiasDictionary* bias = nullptr, std::string_view language = {});
 
