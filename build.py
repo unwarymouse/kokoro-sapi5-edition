@@ -7,8 +7,8 @@
                                            its espeak-ng-data, the English dictionary compiled with patches/espeak-ng
     python build.py build [--debug]        configure + build build/x64 and build/x86 (Ninja + MSVC from Visual Studio); lays out
                                            build/model (the model, voices and lexicons, hard-linked) for the tests
-    python build.py test [--sapi]          unit tests (x64 + x86), the host test and the settings self-test (dark, then light);
-                                           --sapi adds the SAPI smoke (after register-dev)
+    python build.py test [--sapi]          unit tests (x64 + x86), the host test, the settings self-test (dark, then light) and an
+                                           update over an engine in use; --sapi adds the SAPI smoke (after register-dev)
     python build.py stage                  dist/stage in the install layout
     python build.py installer              source-zip, then dist/KokoroTTS-Setup-<version>.exe: two packages, the setup holds no source
     python build.py source-zip             dist/KokoroTTS-Source-<version>.zip: the committed sources (git archive HEAD)
@@ -565,6 +565,8 @@ def cmd_test(args):
         if rc != 0:
             sys.exit(f"KokoroVoiceSettings --screenshot ({theme}) failed with {rc}")
     print(f"settings screenshots in {shots}")
+    # An update while programs hold KokoroSapi.dll, with a small setup of its own (installer/engine_dll.iss).
+    run([sys.executable, ROOT / "tests" / "setup_test" / "engine_update_test.py"], cwd=ROOT)
     if args.sapi:
         for arch in ARCHES:
             run([BUILD / arch / "tests" / "sapi_smoke.exe"], cwd=ROOT)

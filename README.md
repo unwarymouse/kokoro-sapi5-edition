@@ -31,7 +31,7 @@ You need:
 
 Nothing else has to be installed first.
 
-1. Download `KokoroTTS-Setup-1.1.3.exe` from the
+1. Download `KokoroTTS-Setup-1.1.4.exe` from the
    [Releases page](https://github.com/unwarymouse/kokoro-sapi5-edition/releases).
 2. Run it. When Windows asks whether the app may make changes to your device, answer Yes: the voice is
    installed for everyone who uses the computer.
@@ -52,7 +52,8 @@ first) or to wait for a signed release.
 
 **Running the installer again** repairs or updates Kokoro TTS and keeps your settings. It stops the voice host
 before it copies the files, but it never closes a program that is using the voice (a screen reader, for
-example); if one is, Setup may ask you to restart Windows to finish replacing the files.
+example). Such a program keeps speaking with the old version until you close it and open it again; programs
+you start after the update use the new one. Windows does not have to be restarted for that.
 
 ## Use it
 
@@ -396,8 +397,9 @@ From the repository root, in this order (the elevated steps need a command promp
    into `downloads\kokoro`) for the tests.
 4. `python build.py test`: `tools/gen_roman_lists.py --check`, the unit tests (x64 and x86), the English G2P
    test against the misaki reference (its report goes to `build\x64\tests\g2p_en_test`), `kokoro_test`
-   (tokenizer, voices, eSpeak NG, one synthesis per language), the host test, and the settings window's
-   self-test in the dark and the light theme, which also writes screenshots to `build\screenshots`.
+   (tokenizer, voices, eSpeak NG, one synthesis per language), the host test, the settings window's
+   self-test in the dark and the light theme, which also writes screenshots to `build\screenshots`, and
+   `tests\setup_test`: a small setup installs over an engine DLL that programs have loaded.
 5. `python build.py stage`: `dist\stage` in the install layout.
 6. `python build.py register-dev` (elevated): registers `dist\stage` as the Kokoro TTS voice, for testing
    without the installer. Then `python build.py test --sapi` runs the tests above plus the end-to-end SAPI
@@ -408,16 +410,16 @@ From the repository root, in this order (the elevated steps need a command promp
    which does not hold the source. Release both. Compiling the setup takes a minute or so (LZMA over 393 MB).
 8. `powershell -ExecutionPolicy Bypass -File tools\test_installer.ps1` (elevated): silent install, file and
    registry checks in both registry views, speech into WAV files from 64-bit and 32-bit programs (English,
-   Spanish and Hindi voices), a repair install while the voice host runs, uninstall, and checks that the
-   user's settings and an installed Piper TTS are left alone. It removes a dev registration first and puts it
-   back at the end, and puts back the settings it changes.
+   Spanish and Hindi voices), a repair install while the voice host runs and two programs hold the engine
+   DLL, uninstall, and checks that the user's settings and an installed Piper TTS are left alone. It removes a
+   dev registration first and puts it back at the end, and puts back the settings it changes.
 
 `python build.py all` runs espeak (when needed), build, test, stage and installer in one go.
 `python build.py samples` writes a WAV file per language to `build\samples` through the built host and prints
 how long each took. `register-dev` refuses to run while the installed product owns the voice entry, and
 `test_installer.ps1` stops when Kokoro TTS is installed (pass `-Force` to install over it and remove it). A
 screen reader that speaks through Kokoro TTS keeps the voice's DLL loaded until it exits, whatever voice it is
-switched to, so restart it on another voice before the installer test or an install over the product:
+switched to, so restart it on another voice before the installer test:
 `tools\nvda_switch.ps1 -To temp` does that for NVDA without changing its saved settings, and `-To normal` puts
 it back. The version number lives in `VERSION`.
 
@@ -430,10 +432,10 @@ Repository layout:
 | `src/host/` | `KokoroSapiHost.exe`, the synthesis host: the Kokoro model on ONNX Runtime, the voices, the tokenizer, eSpeak NG, behind a named pipe |
 | `src/g2p_en/` | the English pronunciation: a C++ port of misaki's rules over its lexicons |
 | `src/settings/` | `KokoroVoiceSettings.exe`, the settings window |
-| `tests/` | unit tests (doctest), the G2P parity test, the Kokoro test, the host test, the Speak test, the samples tool, the SAPI smoke test |
+| `tests/` | unit tests (doctest), the G2P parity test, the Kokoro test, the host test, the Speak test, the samples tool, the SAPI smoke test, the update over an engine in use |
 | `patches/espeak-ng/` | the source patches and the English dictionary patch applied to eSpeak NG |
 | `data/` | `voices.json`: the voice catalogue; `kokoro_downloads.json`: the pinned model files; `bias/`: the Normalization bias dictionaries, installed as they are; `roman/lists.json`: the Roman numeral rule's word lists, compiled into the engine by `tools/gen_roman_lists.py` |
-| `installer/` | Inno Setup script, the installer's information page, the icon |
+| `installer/` | Inno Setup script (`engine_dll.iss`: the update of an engine DLL in use), the installer's information page, the icon |
 | `tools/` | the installer test, the benchmark, `nvda_switch.ps1`, the icon generator, the bias checker, the host log analyser, the generators of the Roman numeral lists, the Kokoro vocabulary and the G2P tables; `fetch` unpacks Inno Setup here |
 | `LICENSES/` | licence texts installed with the product, and `README.txt` with the exact versions and hashes of every bundled component |
 | `vendor/` | libraries kept in git: doctest, nlohmann/json and miniz (versions and hashes in `vendor/README.md`) |

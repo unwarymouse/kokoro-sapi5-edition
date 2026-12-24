@@ -53,7 +53,7 @@ SetupIconFile=kokoro.ico
 UninstallDisplayIcon={app}\bin\KokoroVoiceSettings.exe
 UninstallDisplayName={#MyAppName}
 ; Setup may close the host and the Settings window, never a SAPI program (a screen reader) because it holds
-; KokoroSapi.dll: that DLL is replaced at the next restart instead (restartreplace).
+; KokoroSapi.dll: that DLL is moved aside and the program keeps it (engine_dll.iss).
 CloseApplications=yes
 CloseApplicationsFilter=*.exe,*.dll
 CloseApplicationsFilterExcludes=KokoroSapi.dll
@@ -68,10 +68,11 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "defaultvoice"; Description: "Make Kokoro TTS my default Windows voice"; Flags: unchecked
 
 [Files]
-Source: "{#StageDir}\bin\x64\KokoroSapi.dll"; DestDir: "{app}\bin\x64"; Flags: ignoreversion regserver 64bit restartreplace uninsrestartdelete
-Source: "{#StageDir}\bin\x86\KokoroSapi.dll"; DestDir: "{app}\bin\x86"; Flags: ignoreversion regserver 32bit restartreplace uninsrestartdelete
+; restartreplace only serves where MoveHeldEngineAside (engine_dll.iss) could not make way for the new engine.
+Source: "{#StageDir}\bin\x64\KokoroSapi.dll"; DestDir: "{app}\bin\x64"; Flags: ignoreversion regserver 64bit restartreplace uninsrestartdelete; BeforeInstall: MoveHeldEngineAside
+Source: "{#StageDir}\bin\x86\KokoroSapi.dll"; DestDir: "{app}\bin\x86"; Flags: ignoreversion regserver 32bit restartreplace uninsrestartdelete; BeforeInstall: MoveHeldEngineAside
 ; The host's files: a host that a SAPI program starts again between the shutdown in CurStepChanged and the copy (or
-; the uninstaller's delete) holds them, so they too are replaced or deleted at the next restart instead of failing.
+; the uninstaller's delete) holds them, so they are replaced or deleted at the next restart instead of failing.
 ; What onnxruntime.dll imports (the Visual C++ runtime: nothing else staged uses it, all of this project's binaries are
 ; built with the static runtime), then onnxruntime.dll, then the host: a screen reader may start a host between two
 ; copies, and an old host runs with a newer runtime (it asks ONNX Runtime for its own, older API version), not the
@@ -139,6 +140,8 @@ Filename: "{app}\bin\KokoroVoiceSettings.exe"; Description: "Open Kokoro TTS Voi
 
 [UninstallRun]
 Filename: "{app}\bin\KokoroSapiHost.exe"; Parameters: "--shutdown-all"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "StopKokoroHosts"
+
+#include "engine_dll.iss"
 
 [Code]
 const

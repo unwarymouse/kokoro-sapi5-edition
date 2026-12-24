@@ -2,7 +2,8 @@
 # The installer, end to end: silent install -> files, both registry views, the voice token and the COM class of both
 # bitnesses -> speech through SAPI from a 64-bit and a 32-bit process into WAV files (24 kHz, not silent, of a
 # plausible length) -> the active voice switched (HKCU) to a Spanish and a Hindi voice, speech again -> the same
-# setup again (a repair) while a host from the install folder runs -> silent uninstall -> files, keys and hosts gone,
+# setup again (a repair) while a host from the install folder runs and a 64-bit and a 32-bit program hold the engine DLL:
+# they keep it, moved aside, and the new one is in its place -> silent uninstall -> files, keys and hosts gone,
 # the user's HKCU settings kept. An installed Piper TTS (its token, COM class and Apps entry) must come through all of
 # it unchanged.
 # Run from an elevated 64-bit PowerShell after `python build.py stage` and `python build.py installer`:
@@ -34,7 +35,7 @@ function OurHosts { @(Get-Process KokoroSapiHost -ErrorAction SilentlyContinue |
 function PendingForApp {   # entries under the install folder that Windows renames or deletes at the next restart
     @(Reg 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' 'PendingFileRenameOperations' | Where-Object { $_ -and $_.IndexOf($app, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
 }
-function CheckStage {   # the stage, file by file, and nothing else
+function CheckStage {   # the stage, file by file, and nothing else (but an engine moved aside in step 4)
     if (-not (Test-Path $stage)) { Write-Host "  (no ${stage}: the file-by-file comparison is skipped)"; return }
     $staged = @(Get-ChildItem $stage -Recurse -File | Where-Object { $_.Name -notlike '*.old' })
     $differ = @($staged | Where-Object {
@@ -43,7 +44,7 @@ function CheckStage {   # the stage, file by file, and nothing else
         -not (Test-Path -LiteralPath $dest) -or (Get-Item -LiteralPath $dest).Length -ne $_.Length
     } | ForEach-Object { $_.FullName.Substring($stage.Length + 1) })
     Check ($differ.Count -eq 0) "all $($staged.Count) staged files installed, same sizes$(if ($differ) { ': not so for ' + ($differ -join ', ') })"
-    $extra = @(Get-ChildItem $app -Recurse -File | Where-Object { $_.Name -notlike 'unins*' -and -not (Test-Path -LiteralPath (Join-Path $stage $_.FullName.Substring($app.Length + 1))) } | ForEach-Object { $_.FullName.Substring($app.Length + 1) })
+    $extra = @(Get-ChildItem $app -Recurse -File | Where-Object { $_.Name -notlike 'unins*' -and $_.Name -notlike 'KokoroSapi.dll*.old' -and -not (Test-Path -LiteralPath (Join-Path $stage $_.FullName.Substring($app.Length + 1))) } | ForEach-Object { $_.FullName.Substring($app.Length + 1) })
     Check ($extra.Count -eq 0) "nothing installed that the stage lacks$(if ($extra) { ': ' + ($extra -join ', ') })"
     # the source zip is a package of its own beside the setup
     Check (-not (Test-Path "$app\source")) "no source folder in the install folder"
@@ -64,6 +65,18 @@ function Uninstall([string]$log) {
     Start-Sleep -Seconds 2
     $p.ExitCode
 }
+# A program of one bitness that has loaded `dll` and keeps it until it is stopped (ten minutes at most).
+function StartHolder([string]$powershell, [string]$dll) {
+    $cmd = "`$k = Add-Type -PassThru -Namespace InstallerTest -Name Kernel32 -MemberDefinition '[DllImport(`"kernel32`", CharSet = CharSet.Unicode)] public static extern IntPtr LoadLibraryW(string path);'; " +
+           "[void]`$k::LoadLibraryW('$($dll.Replace("'", "''"))'); Start-Sleep 600"
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
+    Start-Process -FilePath $powershell -ArgumentList '-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded -WindowStyle Hidden -PassThru
+}
+function IsHeld([string]$path) {   # a DLL that a program has loaded cannot be opened for writing
+    if (-not (Test-Path -LiteralPath $path)) { return $false }
+    try { [IO.File]::Open($path, 'Open', 'ReadWrite', 'ReadWrite').Close(); $false } catch { $true }
+}
+function StopHolders { foreach ($p in $script:holders) { if (-not $p.HasExited) { $p.Kill() }; $p.WaitForExit() }; $script:holders = @() }
 # A WAV file's format and content: rate, bits, channels, seconds, peak and RMS of its 16-bit samples ($null when it
 # is not a PCM WAV file).
 function WavInfo([string]$path) {
@@ -137,6 +150,7 @@ $spanish = 'Esta es una prueba del instalador con una voz de Kokoro.'
 # file without a byte order mark in the ANSI code page)
 $hindi = -join [char[]]@(0x092F, 0x0939, 0x20, 0x090F, 0x0915, 0x20, 0x092A, 0x0930, 0x0940, 0x0915, 0x094D, 0x0937, 0x0923, 0x20, 0x0939, 0x0948, 0x0964)
 $devRemoved = $false
+$holders = @()
 $userOriginal = $null
 $markerKey = 'Software\Kokoro TTS\InstallerTest'
 $userKeyCreated = -not (Test-Path $userKey)
@@ -241,21 +255,34 @@ try {
     Check ($en -and $es -and [Math]::Abs($en.Seconds - $es.Seconds) -gt 0.05) "the Spanish voice said something else than the English one ($(if ($en -and $es) { '{0:N2} s and {1:N2} s' -f $en.Seconds, $es.Seconds }))"
     SetUserValue 'ActiveVoice' 'af_heart' String
 
-    Write-Host "4. repair: the same setup again while that host runs"
+    Write-Host "4. repair: the same setup again while that host runs and two programs hold the engine DLL"
     Check ((OurHosts).Count -gt 0) "a host from $app\bin runs before the repair"
+    $engines = "$app\bin\x64\KokoroSapi.dll", "$app\bin\x86\KokoroSapi.dll"
+    $holders = @((StartHolder $ps64 $engines[0]), (StartHolder $ps32 $engines[1]))
+    $deadline = (Get-Date).AddSeconds(30)
+    while (@($engines | Where-Object { -not (IsHeld $_) }).Count -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+    Check (@($engines | Where-Object { -not (IsHeld $_) }).Count -eq 0) "a 64-bit and a 32-bit program hold the engine DLL before the repair"
     $pendingBefore = PendingForApp
     $code = Install $logs[2]
     Check ($code -eq 0) "setup exit code 0 (got $code)"
     CheckStage
     Check ((OurHosts).Count -eq 0) "Setup stopped the host before replacing its files"
-    $pendingNew = @(PendingForApp | Where-Object { $pendingBefore -notcontains $_ })
+    foreach ($dll in $engines) {
+        $rel = $dll.Substring($app.Length + 1)
+        Check ((IsHeld "$dll.old") -and -not (IsHeld $dll)) "$rel is a new file; the programs hold the old one, now $rel.old"
+        Check (@(PendingForApp | Where-Object { $_.EndsWith("$dll.old") }).Count -gt 0) "$rel.old is deleted at the next restart"
+    }
+    Check (@($holders | Where-Object { $_.HasExited }).Count -eq 0) "the two programs still run"
+    $pendingNew = @(PendingForApp | Where-Object { $pendingBefore -notcontains $_ -and $_ -notlike '*\KokoroSapi.dll*.old' })
     Check ($pendingNew.Count -eq 0) "nothing left to replace at the next restart$(if ($pendingNew) { ': ' + ($pendingNew -join ', ') })"
+    Check (@(Select-String -LiteralPath $logs[2] -SimpleMatch 'Need to restart Windows? No').Count -eq 1) "Setup asks for no restart"
     Check ((Reg $token64 'InstallDir') -eq $app -and (Reg $token32 'CLSID') -eq $clsid) "the tokens are still in place"
     # speech again, which also leaves a host for the uninstall to stop
     $w64r = "$wavDir\en-64-repaired.wav"
     CheckSpeech "64-bit program after the repair" (SpeakWith $ps64 $w64r $english) $w64r 1.5 10
     Check ((OurHosts).Count -gt 0) "a host process from $app\bin is running again"
     Check ((PiperState) -eq $piperBefore) "Piper TTS keys unchanged by the repair"
+    StopHolders   # the uninstaller then deletes the moved engines as well (below: install folder removed)
 
     Write-Host "5. silent uninstall"
     $userBeforeUninstall = Snapshot $userKey   # with the values this test set
@@ -277,6 +304,8 @@ try {
     Write-Host "  FAIL $($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"; $fail++
 } finally {
     # leave the machine as it was found: the values this test set, no marker, the default voice, the dev registration
+    # (Windows keeps the note to delete the two moved engines at the next restart; the files are gone by then)
+    StopHolders
     try {
         if ($sapiKeyExisted) {
             $k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($sapiKey)
