@@ -6,6 +6,9 @@
 ; Included by KokoroTTS.iss and by tests\setup_test\engine_update_test.iss, which tries it out.
 
 [Code]
+function SetFileAttributesW(Filename: String; Attributes: DWORD): BOOL;
+external 'SetFileAttributesW@kernel32.dll stdcall setuponly';
+
 { What earlier setups left in bin\x64 or bin\x86 (the engine) or in bin itself (the host's files): engines they moved
   aside (*.old), and files that restartreplace put there to replace the ones in use at the next restart (is-*.tmp): not
   restarted since, Windows would then put those older files over the ones installed now. Setup means to stop when such a
@@ -32,57 +35,129 @@ begin
   end;
 end;
 
+{ Renames Dll to a free name beside it and returns that name, '' when Windows does not let it. }
+function MoveAside(const Dll: String): String;
+var
+  N: Integer;
+begin
+  Result := Dll + '.old';
+  N := 0;
+  while FileExists(Result) do begin   { an older engine that is still loaded has that name }
+    N := N + 1;
+    Result := Dll + '.' + IntToStr(N) + '.old';
+  end;
+  if not RenameFile(Dll, Result) then begin
+    Log('A program holds ' + Dll + ' and it could not be moved aside.');
+    Result := '';
+  end;
+end;
+
+{ Not a reason to restart Windows: a moved engine goes with the next restart whenever that is, else with the next setup
+  or the uninstaller. A folder goes only if it is empty then (MoveFileEx). }
+procedure DeleteAtRestart(const Path: String);
+begin
+  try
+    RestartReplace(Path, '');
+  except
+    Log('Windows will not delete ' + Path + ' at the next restart: ' + GetExceptionMessage);
+  end;
+end;
+
 { BeforeInstall of both KokoroSapi.dll entries. A copy of the old engine takes the place of the moved one, for Setup to
   replace like any file: a program that starts just then, or an installation that is cancelled before the new engine is
-  there, finds a working one. When a step fails, the DLL stays where it was and restartreplace replaces it at the next
-  restart. }
+  there, finds a working one. When a step fails, the DLL stays where it was, for restartreplace and
+  PutNewEngineInPlace. }
 procedure MoveHeldEngineAside();
 var
   Dll, Aside: String;
-  N: Integer;
 begin
   Dll := ExpandConstant(CurrentFilename);
   DeleteLeftovers(ExtractFileDir(Dll));
-  if not FileExists(Dll) or not IsHeld(Dll) then
+  if not FileExists(Dll) then
     Exit;
-  Aside := Dll + '.old';
-  N := 0;
-  while FileExists(Aside) do begin   { an older engine that is still loaded has that name }
-    N := N + 1;
-    Aside := Dll + '.' + IntToStr(N) + '.old';
-  end;
-  if not RenameFile(Dll, Aside) then begin
-    Log('A program holds ' + Dll + ' and it could not be moved aside.');
+  { A read-only DLL would pass for a held one, Setup would not overwrite its copy unasked, and Windows would not delete
+    it at a restart. }
+  SetFileAttributesW(Dll, FILE_ATTRIBUTE_NORMAL);
+  if not IsHeld(Dll) then
     Exit;
-  end;
+  Aside := MoveAside(Dll);
+  if Aside = '' then
+    Exit;
   if not CopyFile(Aside, Dll, True) then begin
     Log('No room for a copy of ' + Dll + ': the one that a program holds is put back.');
     RenameFile(Aside, Dll);
     Exit;
   end;
   Log('A program holds ' + Dll + ': moved to ' + Aside + '.');
-  { Not a reason to restart Windows: it goes with the next restart whenever that is, else with the next setup or the
-    uninstaller. }
-  try
-    RestartReplace(Aside, '');
-  except
-    Log('Windows will not delete it at the next restart: ' + GetExceptionMessage);
+  DeleteAtRestart(Aside);
+end;
+
+{ A program that loaded the copy before Setup could replace it holds that one, and Setup (restartreplace) has left the
+  new engine beside it, as is-*.tmp, for the next restart. MoveHeldEngineAside deleted older ones, so an is-*.tmp is this
+  Setup's: it takes the registered path now, and Windows, which finds no such file at the restart, does nothing. What a
+  script cannot take back: Setup still offers the restart, and it registers its DLLs at the next logon. Until then the
+  registration of the version before serves, which names the same path. }
+procedure PutNewEngineInPlace(const Dir: String);
+var
+  Dll, NewDll, Aside: String;
+  Found: TFindRec;
+begin
+  if not FindFirst(Dir + '\is-*.tmp', Found) then
+    Exit;
+  FindClose(Found);
+  NewDll := Dir + '\' + Found.Name;
+  Dll := Dir + '\KokoroSapi.dll';
+  Aside := MoveAside(Dll);
+  if Aside = '' then
+    Exit;
+  if not RenameFile(NewDll, Dll) then begin
+    Log(NewDll + ' could not take the place of ' + Dll + ': the old one is put back until the next restart.');
+    RenameFile(Aside, Dll);
+    Exit;
   end;
+  Log('A program holds ' + Dll + ': moved to ' + Aside + ', and ' + NewDll + ' to its place.');
+  DeleteAtRestart(Aside);
 end;
 
 <event('CurStepChanged')>
-procedure DeleteLeftoverHostFiles(CurStep: TSetupStep);
+procedure EngineStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then
     DeleteLeftovers(ExpandConstant('{app}\bin'));
+  if CurStep = ssPostInstall then begin
+    PutNewEngineInPlace(ExpandConstant('{app}\bin\x64'));
+    PutNewEngineInPlace(ExpandConstant('{app}\bin\x86'));
+  end;
+end;
+
+{ Not a folder that is a link to another: Windows would take the link away, also from under a Kokoro TTS that was
+  installed again through it. }
+procedure DeleteFolderAtRestart(const Dir: String);
+var
+  Found: TFindRec;
+begin
+  if not FindFirst(Dir, Found) then
+    Exit;
+  FindClose(Found);
+  if Found.Attributes and FILE_ATTRIBUTE_REPARSE_POINT = 0 then
+    DeleteAtRestart(Dir);
 end;
 
 <event('CurUninstallStepChanged')>
-procedure DeleteLeftoversOnUninstall(CurUninstallStep: TUninstallStep);
+procedure EngineUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then begin   { before the uninstaller removes the emptied folders }
     DeleteLeftovers(ExpandConstant('{app}\bin\x64'));
     DeleteLeftovers(ExpandConstant('{app}\bin\x86'));
     DeleteLeftovers(ExpandConstant('{app}\bin'));
+  end;
+  { An engine that a program still holds keeps its folder. Windows deletes in the order in which it was asked to: the
+    engine (asked when it was moved aside), then the folders, inner ones first. It leaves a folder that is not empty: one
+    with voices that the user kept (AskAboutAddedVoices comes after this), or Kokoro TTS installed again before then. }
+  if CurUninstallStep = usPostUninstall then begin
+    DeleteFolderAtRestart(ExpandConstant('{app}\bin\x64'));
+    DeleteFolderAtRestart(ExpandConstant('{app}\bin\x86'));
+    DeleteFolderAtRestart(ExpandConstant('{app}\bin'));
+    DeleteFolderAtRestart(ExpandConstant('{app}'));
   end;
 end;

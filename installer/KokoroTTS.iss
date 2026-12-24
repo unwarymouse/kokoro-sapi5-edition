@@ -68,7 +68,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "defaultvoice"; Description: "Make Kokoro TTS my default Windows voice"; Flags: unchecked
 
 [Files]
-; restartreplace only serves where MoveHeldEngineAside (engine_dll.iss) could not make way for the new engine.
+; restartreplace only serves where MoveHeldEngineAside (engine_dll.iss) could not make way for the new engine, and
+; PutNewEngineInPlace tries once more before Setup ends.
 Source: "{#StageDir}\bin\x64\KokoroSapi.dll"; DestDir: "{app}\bin\x64"; Flags: ignoreversion regserver 64bit restartreplace uninsrestartdelete; BeforeInstall: MoveHeldEngineAside
 Source: "{#StageDir}\bin\x86\KokoroSapi.dll"; DestDir: "{app}\bin\x86"; Flags: ignoreversion regserver 32bit restartreplace uninsrestartdelete; BeforeInstall: MoveHeldEngineAside
 ; The host's files: a host that a SAPI program starts again between the shutdown in CurStepChanged and the copy (or

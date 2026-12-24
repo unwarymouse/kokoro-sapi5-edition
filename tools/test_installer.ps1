@@ -57,7 +57,8 @@ function Install([string]$log) {
 function Uninstall([string]$log) {
     $unins = Get-ChildItem "$app\unins*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $unins) { return "no uninstaller in $app" }
-    # the uninstaller never closes programs: a file in use is left behind (KokoroSapi.dll: deleted at the next restart)
+    # the uninstaller never closes programs: a file in use is left behind (KokoroSapi.dll: deleted at the next restart,
+    # and then its folders)
     $p = Start-Process -FilePath $unins.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"" -Wait -PassThru
     # the exit code comes from the uninstaller's copy in TEMP, which then deletes unins000.exe and the empty folder
     $deadline = (Get-Date).AddSeconds(60)
@@ -295,6 +296,8 @@ try {
     Check (-not (Test-Path "$app\bin\KokoroSapiHost.exe")) "program files removed"
     Check (-not (Test-Path "$app\model")) "model folder removed"
     Check (-not (Test-Path $app)) "install folder removed"
+    $pendingNew = @(PendingForApp | Where-Object { $pendingBefore -notcontains $_ -and $_ -notlike '*\KokoroSapi.dll*.old' })
+    Check ($pendingNew.Count -eq 0) "so no folder is left to delete at the next restart$(if ($pendingNew) { ': ' + ($pendingNew -join ', ') })"
     Check (-not (Test-Path $uninstKey)) "Apps & Features entry removed"
     Check (-not (Test-Path $startMenu)) "Start menu folder removed"
     Check ((OurHosts).Count -eq 0) "no host process left"

@@ -5,17 +5,20 @@ code for them, runs silently into a temporary folder. The DLLs are the built one
 their DOS stub's text, which a program that has loaded one can read in its own memory. The programs are Windows
 PowerShell, 64-bit and 32-bit, one for each DLL.
 
-    python tests/setup_test/engine_update_test.py      (part of `python build.py test`; about 20 seconds)
+    python tests/setup_test/engine_update_test.py      (part of `python build.py test`; about 30 seconds)
 
 It gives up administrator rights when it is started with them: Setup would queue replacements and deletions for the
 next restart in HKLM. So it cannot show that Windows is told to delete the moved DLL then, nor COM registration:
-tools/test_installer.ps1 checks those with the real setup.
+tools/test_installer.ps1 checks those with the real setup. Nor does Setup leave a new engine for the next restart here:
+a variant of the small setup puts the files where Setup would.
 """
+import _winapi
 import base64
 import ctypes
 import msvcrt
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -109,6 +112,22 @@ def run_setup(exe: Path, *args) -> int:
         return -1
 
 
+def run_uninstaller(app: Path, log: Path, *args):
+    """Its exit code, once it has finished: unins000.exe exits earlier, when its copy in TEMP has deleted the files."""
+    if not (app / "unins000.exe").exists():
+        return "no uninstaller"
+    code = run_setup(app / "unins000.exe", f"/LOG={log}", *args)
+    for _ in range(100):
+        if log.exists() and "Log closed." in log_text(log):
+            return code
+        time.sleep(0.2)
+    return "not finished"
+
+
+def log_text(log: Path) -> str:
+    return log.read_text(encoding="utf-8-sig", errors="replace")
+
+
 def files(app: Path) -> dict:
     """What lies in bin\\x64 and bin\\x86: each file's mark by its name (the name alone for a file without one)."""
     found = {}
@@ -131,16 +150,30 @@ def put_old_engine(app: Path):
         (folder / DLL).write_bytes(marked_engine(arch, "OLD"))
 
 
+def read_only(app: Path) -> list:
+    """The files in bin\\x64 and bin\\x86 with the read-only attribute: Windows does not delete such a file at a restart."""
+    return [f"{arch}\\{f.name}" for arch in ARCHES for f in sorted((app / "bin" / arch).glob("*"))
+            if f.stat().st_file_attributes & stat.FILE_ATTRIBUTE_READONLY]
+
+
+def not_deleted_at_restart(log: Path) -> list:
+    """What the uninstaller asked Windows to delete at the next restart, in that order: refused without an administrator."""
+    return [line.split("Windows will not delete ")[1].split(" at the next restart")[0]
+            for line in log_text(log).splitlines() if "Windows will not delete " in line]
+
+
 def test(work: Path):
     setup_engines = work / "new"
     for arch in ARCHES:
         (setup_engines / arch).mkdir(parents=True)
         (setup_engines / arch / DLL).write_bytes(marked_engine(arch, "NEW"))
-    compiled = subprocess.run([str(ISCC), "/Q", f"/DEngineDir={setup_engines}", f"/DOutputDir={work}",
-                               str(Path(__file__).with_suffix(".iss"))], capture_output=True, text=True)
-    if compiled.returncode:
-        sys.exit(f"ISCC failed:\n{compiled.stdout}{compiled.stderr}")
+    for variant in ([], ["/DAtRestart"]):
+        compiled = subprocess.run([str(ISCC), "/Q", f"/DEngineDir={setup_engines}", f"/DOutputDir={work}", *variant,
+                                   str(Path(__file__).with_suffix(".iss"))], capture_output=True, text=True)
+        if compiled.returncode:
+            sys.exit(f"ISCC failed:\n{compiled.stdout}{compiled.stderr}")
     setup = work / "engine-update-test.exe"
+    setup_at_restart = work / "engine-update-test-at-restart.exe"
 
     print("1. nothing holds the engine; an earlier setup left files behind")
     app = work / "not held"
@@ -171,7 +204,7 @@ def test(work: Path):
     second = start(app)
     check(engines(second) == ["NEW", "NEW"], f"programs started from now on load the new engine: {engines(second)}")
     check(engines(first) == ["OLD", "OLD"], f"the programs that ran keep the old one: {engines(first)}")
-    check("Need to restart Windows? No" in log.read_text(encoding="utf-8-sig", errors="replace"), "Setup asks for no restart")
+    check("Need to restart Windows? No" in log_text(log), "Setup asks for no restart")
 
     print("3. the next update, while programs hold both engines")
     code = run_setup(setup, f"/DIR={app}")
@@ -182,23 +215,41 @@ def test(work: Path):
           f"every program keeps its engine: {engines(first) + engines(second)}")
 
     print("4. the uninstaller: while programs hold the moved engines, then when nothing does")
-    uninstaller = app / "unins000.exe"
-    code = run_setup(uninstaller) if uninstaller.exists() else "no uninstaller"
+    log = work / "uninstall-held.log"
+    code = run_uninstaller(app, log)
     check(code == 0, f"uninstaller exit code 0 (got {code})")
     check(files(app) == both({f"{DLL}.old": "OLD", f"{DLL}.1.old": "NEW"}), f"only the held engines stay: {files(app)}")
+    folders = [str(folder) for folder in (app / "bin" / "x64", app / "bin" / "x86", app / "bin", app)]
+    check(not_deleted_at_restart(log) == folders,
+          f"Windows is asked to delete their folders after them, the inner ones first: {not_deleted_at_restart(log)}")
     for program in [*first.values(), *second.values()]:
         program.close()
+    app = work / "linked"   # the install folder is a link to another: Windows would delete the link, whatever is behind it
+    target = work / "behind the link"
+    put_old_engine(target)
+    _winapi.CreateJunction(str(target), str(app))
+    held = start(app)
+    log = work / "uninstall-linked.log"
+    # Setup follows a link that was made without administrator rights, as this one, only when it is told to
+    code = (run_setup(setup, f"/DIR={app}", "/NOREDIRECTIONGUARD"), run_uninstaller(app, log, "/NOREDIRECTIONGUARD"))
+    check(code == (0, 0), f"setup and uninstaller exit codes 0 (got {code})")
+    folders = [str(folder) for folder in (app / "bin" / "x64", app / "bin" / "x86", app / "bin")]
+    check(not_deleted_at_restart(log) == folders, f"the link itself is left alone: {not_deleted_at_restart(log)}")
+    for program in held.values():
+        program.close()
     app = work / "uninstalled"
-    put_old_engine(app)
+    run_setup(setup, f"/DIR={app}")   # the uninstaller removes the folders that Setup made
     held = start(app)
     code = run_setup(setup, f"/DIR={app}")
     for program in held.values():
         program.close()
     waiting_host = app / "bin" / "is-3C4D5.tmp"
     waiting_host.write_bytes(b"x")
-    code = (code, run_setup(app / "unins000.exe") if (app / "unins000.exe").exists() else "no uninstaller")
+    log = work / "uninstall.log"
+    code = (code, run_uninstaller(app, log))
     check(code == (0, 0), f"setup and uninstaller exit codes 0 (got {code})")
-    check(files(app) == {} and not waiting_host.exists(), f"no file is left in bin: {files(app)}")
+    check(not app.exists(), f"nothing is left: {files(app)}")
+    check(not_deleted_at_restart(log) == [], f"so nothing is left to Windows: {not_deleted_at_restart(log)}")
 
     print("5. Setup fails after it moved the x86 engine and before it copied the new one (damaged data)")
     data = bytearray(setup.read_bytes())
@@ -215,6 +266,48 @@ def test(work: Path):
     second = start(app)
     check(engines(second)[1] == "OLD", f"a program started now loads it: {engines(second)[1]}")
     check(engines(first) == ["OLD", "OLD"], f"the programs that ran still have theirs: {engines(first)}")
+
+    print("6. the engine is read-only: nothing holds it, then programs do")
+    for name, expected in (("read-only", {DLL: "NEW"}), ("read-only, held", {DLL: "NEW", f"{DLL}.old": "OLD"})):
+        app = work / name
+        put_old_engine(app)
+        first = start(app) if "held" in name else {}
+        for arch in ARCHES:
+            (app / "bin" / arch / DLL).chmod(stat.S_IREAD)
+        code = run_setup(setup, f"/DIR={app}")
+        check(code == 0, f"{name}: setup exit code 0 (got {code})")
+        check(files(app) == both(expected), f"{name}: {files(app)}")
+        check(read_only(app) == [], f"{name}: no file is read-only any more: {read_only(app)}")
+        second = start(app)
+        check(engines(second) == ["NEW", "NEW"], f"{name}: programs started from now on load the new engine: {engines(second)}")
+        for program in [*first.values(), *second.values()]:
+            program.close()
+        for file in read_only(app):   # else the test cannot remove its folder
+            (app / "bin" / file).chmod(stat.S_IWRITE)
+
+    print("7. a program loaded the old engine again before Setup could replace it: the new one waits for a restart")
+    app = work / "at restart"
+    put_old_engine(app)
+    for arch in ARCHES:   # the engine that Setup moved aside before
+        shutil.copy(app / "bin" / arch / DLL, app / "bin" / arch / f"{DLL}.old")
+    first = start(app)
+    code = run_setup(setup_at_restart, f"/DIR={app}")
+    check(code == 0, f"setup exit code 0 (got {code})")
+    check(files(app) == both({DLL: "NEW", f"{DLL}.old": "OLD", f"{DLL}.1.old": "OLD"}),
+          f"the new engine is at the registered path after all: {files(app)}")
+    second = start(app)
+    check(engines(second) == ["NEW", "NEW"], f"programs started from now on load the new engine: {engines(second)}")
+    check(engines(first) == ["OLD", "OLD"], f"the programs that ran keep the old one: {engines(first)}")
+    app = work / "at restart, new engine held"
+    put_old_engine(app)
+    first = start(app)
+    log = work / "new-engine-held.log"
+    code = run_setup(setup_at_restart, f"/DIR={app}", "/HOLDNEW=yes", f"/LOG={log}")
+    check(code == 0, f"it cannot be moved: setup exit code 0 (got {code})")
+    check(files(app) == both({DLL: "OLD", "is-TEST1.tmp": "NEW"}), f"the old engine is put back, the new one still waits: {files(app)}")
+    check(log_text(log).count("is put back") == 2, "Setup had moved it, twice (x64 and x86)")
+    second = start(app)
+    check(engines(second) == ["OLD", "OLD"], f"programs started from now on have a working engine: {engines(second)}")
 
 
 def run_without_admin_rights(command: list) -> int:
